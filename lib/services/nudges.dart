@@ -344,6 +344,45 @@ bool atWork(Store store, DateTime now) {
   return false;
 }
 
+/// When the places are worth following closely: around each prayer, and around
+/// the start and the end of work. In milliseconds, overlaps joined.
+List<List<int>> watchWindows(Store store, DateTime now, {int days = 45}) {
+  final spans = <(DateTime, DateTime)>[];
+  void add(DateTime at, int before, int after) => spans.add((
+    at.subtract(Duration(minutes: before)),
+    at.add(Duration(minutes: after)),
+  ));
+  for (var i = -1; i < days; i++) {
+    final day = DateTime(now.year, now.month, now.day + i);
+    final adhans = adhansOn(day, store.prayerAt);
+    for (var p = 0; p < 5; p++) {
+      add(adhans[p], 20, iqamaAfter[p] + 40);
+    }
+    final start = store.workAt;
+    if (start != null && store.workDays.contains(day.weekday)) {
+      DateTime at(int m) => DateTime(day.year, day.month, day.day, 0, m);
+      add(at(start), 45, 15);
+      var end = store.workEnd;
+      if (end != null) {
+        if (end <= start) end += 24 * 60;
+        add(at(end), 10, 60);
+      }
+    }
+  }
+  spans.sort((a, b) => a.$1.compareTo(b.$1));
+  final out = <List<int>>[];
+  for (final (from, to) in spans) {
+    if (to.isBefore(now)) continue;
+    final a = from.millisecondsSinceEpoch, b = to.millisecondsSinceEpoch;
+    if (out.isNotEmpty && a <= out.last[1]) {
+      if (b > out.last[1]) out.last[1] = b;
+    } else {
+      out.add([a, b]);
+    }
+  }
+  return out;
+}
+
 class Nudges {
   /// Whether anything that sends a notification has been turned on. Nothing is
   /// sent to someone who never asked.
@@ -377,7 +416,9 @@ class Nudges {
     await Native.setNudges(
       json.encode({
         'events': on ? buildEvents(store, at, now: clock()) : const [],
-        'live': on && store.nudge('places') && store.nudge('live'),
+        'watch': on && store.nudge('places') && store.nudge('live')
+            ? watchWindows(store, clock())
+            : const [],
         'places': {
           if (on && store.nudge('places'))
             for (final e in placeMessages.entries)

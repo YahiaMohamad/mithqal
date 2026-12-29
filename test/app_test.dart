@@ -141,6 +141,23 @@ void main() {
       ..workEnd = null;
   });
 
+  test('places are followed around the prayers, not all day', () {
+    final now = DateTime(2027, 1, 4);
+    final spans = watchWindows(Store.instance, now, days: 2);
+    bool on(DateTime t) => spans.any(
+      (s) =>
+          t.millisecondsSinceEpoch >= s[0] && t.millisecondsSinceEpoch < s[1],
+    );
+    final adhans = adhansOn(now, Store.instance.prayerAt);
+    expect(on(adhans[2].subtract(const Duration(minutes: 10))), isTrue);
+    expect(on(DateTime(2027, 1, 4, 9)), isFalse);
+    var total = 0;
+    for (final s in spans) {
+      total += s[1] - s[0];
+    }
+    expect(total, lessThan(const Duration(hours: 24).inMilliseconds));
+  });
+
   test('the Asr sunnah waits for the adhan', () {
     final asr = DateTime(2026, 12, 29, 14, 45);
     List<String> at(int h, int m) =>

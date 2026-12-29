@@ -413,9 +413,9 @@ class _HabitsScreenState extends State<HabitsScreen>
               if (_places.isNotEmpty) ...[
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('متابعة دقيقة'),
+                  title: const Text('متابعة في أوقات الصلاة'),
                   subtitle: const Text(
-                    'يعرف على طول إنك خرجت أو وصلت. بيظهر إشعار ثابت وبيسحب بطارية أكتر.',
+                    'يتابع مكانك حوالين الأذان وأول وآخر شغلك بس. الإشعار الثابت بيظهر في الوقت ده.',
                   ),
                   value: _store.nudge('live'),
                   onChanged: (v) => _store.setNudge('live', v),

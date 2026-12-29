@@ -271,9 +271,44 @@ object Nudges {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    /** Whether the plan asks for our own watching of the places. */
-    fun wantsLive(c: Context) = JSONObject(prefs(c).getString("plan", "{}")!!).optBoolean("live") &&
-        JSONArray(places(c)).length() > 0 && hasLocation(c) && hasBackground(c)
+    private const val WINDOW = "mithqal.WINDOW"
+    private const val LINGER = 30 * MINUTE
+
+    private fun windows(context: Context): List<Pair<Long, Long>> {
+        val list = JSONObject(prefs(context).getString("plan", "{}")!!).optJSONArray("watch") ?: return emptyList()
+        return (0 until list.length()).map {
+            val span = list.getJSONArray(it)
+            span.getLong(0) to span.getLong(1)
+        }
+    }
+
+    /**
+     * Whether to follow the places closely right now: inside one of the plan's
+     * windows, or a little past it while still at the mosque.
+     */
+    fun wantsLive(context: Context): Boolean {
+        if (JSONArray(places(context)).length() == 0 || !hasLocation(context) || !hasBackground(context)) return false
+        val now = System.currentTimeMillis()
+        val linger = if (at(context, "mosque")) LINGER else 0
+        return windows(context).any { now >= it.first && now < it.second + linger }
+    }
+
+    /** One alarm for the next moment a window opens or closes. */
+    fun scheduleWatch(context: Context) {
+        val pending = broadcast(context, WINDOW, 302)
+        alarms(context).cancel(pending)
+        val now = System.currentTimeMillis()
+        val next = windows(context)
+            .flatMap { listOf(it.first, it.second, it.second + LINGER) }
+            .filter { it > now }
+            .minOrNull() ?: return
+        val alarms = alarms(context)
+        if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
+            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending)
+        } else {
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending)
+        }
+    }
 
     fun handle(context: Context, intent: Intent) {
         when (intent.action) {
@@ -282,6 +317,7 @@ object Nudges {
                 PlaceService.sync(context) // In case the phone closed it.
             }
             GEOFENCE -> moved(context, intent)
+            WINDOW -> PlaceService.sync(context)
             DISMISS -> context.getSystemService(NotificationManager::class.java)
                 .cancel(intent.getIntExtra("id", 0))
             else -> {

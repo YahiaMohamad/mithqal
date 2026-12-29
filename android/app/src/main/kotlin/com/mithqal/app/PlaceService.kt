@@ -19,14 +19,18 @@ import com.google.android.gms.location.Priority
 
 /**
  * Watches the saved places ourselves. Geofences alone come late, or never on
- * phones that save battery hard, so this keeps the location coming: often near
- * a place, rarely far from all of them.
+ * phones that save battery hard, so around the prayers and the work hours this
+ * keeps the location coming: often near a place, rarely far from all of them.
  */
 class PlaceService : Service() {
     private var pace = 0L
 
     private val heard = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
+            if (!Nudges.wantsLive(this@PlaceService)) {
+                stopSelf()
+                return
+            }
             val here = result.lastLocation ?: return
             val metres = Nudges.check(this@PlaceService, here, silent = false) ?: return
             listen(if (metres > 800f) 120_000L else 20_000L)
@@ -67,6 +71,7 @@ class PlaceService : Service() {
     }
 
     override fun onDestroy() {
+        pace = 0L
         LocationServices.getFusedLocationProviderClient(this).removeLocationUpdates(heard)
         super.onDestroy()
     }
@@ -98,6 +103,7 @@ class PlaceService : Service() {
 
         /** Starts or stops the service to match what was chosen. */
         fun sync(context: Context) {
+            Nudges.scheduleWatch(context)
             val intent = Intent(context, PlaceService::class.java)
             if (!Nudges.wantsLive(context)) {
                 context.stopService(intent)
