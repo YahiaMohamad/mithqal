@@ -315,9 +315,9 @@ class _HabitsScreenState extends State<HabitsScreen>
     contentPadding: EdgeInsets.zero,
     title: Text(title),
     subtitle: Text(under),
-    value: _store.asked(name),
+    value: _store.reminds(name),
     onChanged: (on) async {
-      _store.setAsked(name, on);
+      _store.setReminds(name, on);
       if (on) await Native.requestNotifications();
     },
   );
@@ -472,7 +472,7 @@ class _HabitsScreenState extends State<HabitsScreen>
                 contentPadding: EdgeInsets.zero,
                 title: const Text('نبهني أول التلت الأخير'),
                 subtitle: const Text(
-                  'إشعار قبل الفجر بكام ساعة. مقفول لحد ما تفتحه بنفسك.',
+                  'إشعار قبل الفجر بكام ساعة. اقفله لو بيصحيك.',
                 ),
                 value: _store.lastThirdNotice,
                 onChanged: (on) async {
@@ -605,7 +605,7 @@ class _HabitsScreenState extends State<HabitsScreen>
                 ),
             ]),
             _group('تذكيرات تانية'),
-            _card('الجمعة والصيام', 'مقفولين لحد ما تفتحهم.', [
+            _card('الجمعة والصيام', 'اقفل اللي مش عايزه.', [
               _ask2('الجمعة', 'الكهف الصبح، وآخر ساعة قبل المغرب.', 'friday'),
               _ask2('الاثنين والخميس', 'من بالليل.', 'fastWeekly'),
               _ask2(

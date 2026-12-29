@@ -179,11 +179,11 @@ void main() {
     expect(fri, isNot(thu));
     expect(kinOfWeek(kin, DateTime(2027, 1, 7))!.name, fri);
     final now = DateTime(2027, 1, 1, 6);
-    expect(Nudges.enabled(store, const []), isFalse);
-    store.setAsked('friday', true);
+    expect(Nudges.enabled(store, const []), isTrue);
+    store.setReminds('friday', true);
     final events = buildEvents(store, null, now: now, days: 1);
     expect(events.where((e) => e['kind'] == 'friday'), hasLength(2));
-    store.setAsked('friday', false);
+    store.setReminds('friday', false);
     final widget = widgetTimeline(all, store, now, days: 2);
     expect(widget.first['t'], now.millisecondsSinceEpoch);
     expect(widget.length, greaterThan(20));
@@ -213,7 +213,7 @@ void main() {
   test('the plan follows what was chosen', () {
     final store = Store.instance;
     final now = DateTime(2027, 1, 1, 0, 30); // A Friday.
-    expect(Nudges.enabled(store, const []), isFalse);
+    expect(Nudges.enabled(store, const []), isTrue);
     const home = Place('1', 'home', 'البيت', 30.04, 31.23);
     store.sleepAt = 0; // Midnight belongs to the night before.
     store.workAt = 9 * 60;

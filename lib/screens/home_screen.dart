@@ -15,6 +15,7 @@ import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
 import 'forsa_screen.dart';
 import 'habits_screen.dart';
+import 'reminders_sheet.dart';
 import 'niyyat_screen.dart';
 import 'prayer_screen.dart';
 
@@ -43,6 +44,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// A new offer each opening, and where we are may have changed.
   Future<void> _opened() async {
     Store.instance.nextTurn();
+    // The reminders start on, so Android has to be asked for them once.
+    if (!Store.instance.askedNotifications) {
+      Store.instance.askedNotifications = true;
+      await Native.requestNotifications();
+    }
+    await startDailyReminders();
     final inside = await Native.inside();
     if (mounted) setState(() => _inMosque = inside.contains('mosque'));
   }

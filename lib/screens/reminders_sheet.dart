@@ -4,6 +4,26 @@ import '../services/insider.dart';
 import '../services/platform.dart';
 import '../services/store.dart';
 
+Future<void> _set(String slot, bool on, int minute) async {
+  await Store.instance.saveReminder(slot, on, minute);
+  await Native.setReminder(
+    slot: slot,
+    on: on,
+    minuteOfDay: minute,
+    title: 'مِثقال',
+    body: slot == 'morning' ? 'فرص الصبح مستنياك' : 'اختم يومك بفرصة',
+    category: slot == 'morning' ? 1 : 2,
+  );
+}
+
+/// The morning and evening openers start on; a choice already made stays.
+Future<void> startDailyReminders() async {
+  for (final slot in const ['morning', 'evening']) {
+    if (Store.instance.reminderChosen(slot)) continue;
+    await _set(slot, true, Store.instance.reminderMinute(slot));
+  }
+}
+
 /// The morning and evening openers, shown inside the habits screen.
 class DailyReminders extends StatefulWidget {
   const DailyReminders({super.key});
@@ -20,15 +40,7 @@ class _RemindersState extends State<DailyReminders> {
       setState(() => _refused = true);
       return;
     }
-    await Store.instance.saveReminder(slot, on, minute);
-    await Native.setReminder(
-      slot: slot,
-      on: on,
-      minuteOfDay: minute,
-      title: 'مِثقال',
-      body: slot == 'morning' ? 'فرص الصبح مستنياك' : 'اختم يومك بفرصة',
-      category: slot == 'morning' ? 1 : 2,
-    );
+    await _set(slot, on, minute);
     if (on) Insider.instance.count('reminder_on');
     if (mounted) setState(() => _refused = false);
   }

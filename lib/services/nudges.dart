@@ -302,7 +302,7 @@ List<Map<String, Object>> buildEvents(
             '«من يدعوني فأستجيب له، من يسألني فأعطيه، من يستغفرني فأغفر له». (البخاري 1145)',
       });
     }
-    if (store.asked('friday') && day.weekday == DateTime.friday) {
+    if (store.reminds('friday') && day.weekday == DateTime.friday) {
       add(clockAt(9 * 60), {
         'kind': 'friday',
         'title': 'يوم الجمعة: الكهف والصلاة على النبي ﷺ',
@@ -318,8 +318,8 @@ List<Map<String, Object>> buildEvents(
     // The evening before, in time to mean it and to wake for suhur.
     final fast = fastOn(
       DateTime(day.year, day.month, day.day + 1),
-      weekly: store.asked('fastWeekly'),
-      monthly: store.asked('fastMonthly'),
+      weekly: store.reminds('fastWeekly'),
+      monthly: store.reminds('fastMonthly'),
     );
     if (fast != null) {
       add(clockAt(21 * 60), {
@@ -473,9 +473,9 @@ class Nudges {
   /// sent to someone who never asked.
   static bool enabled(Store store, List<Place> places) =>
       store.lastThirdNotice ||
-      store.asked('friday') ||
-      store.asked('fastWeekly') ||
-      store.asked('fastMonthly') ||
+      store.reminds('friday') ||
+      store.reminds('fastWeekly') ||
+      store.reminds('fastMonthly') ||
       (store.kin.isNotEmpty && store.nudge('kin')) ||
       places.isNotEmpty ||
       store.sleepAt != null ||

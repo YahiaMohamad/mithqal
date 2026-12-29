@@ -166,16 +166,16 @@ class Store {
   int? get sleepAt => _p.getInt('sleepAt');
   set sleepAt(int? v) => _setInt('sleepAt', v);
 
-  /// A notice when the last third of the night starts; asked for, never assumed.
-  bool get lastThirdNotice => _p.getBool('lastThird') ?? false;
+  /// A notice when the last third of the night starts; on until switched off.
+  bool get lastThirdNotice => _p.getBool('lastThird') ?? true;
   set lastThirdNotice(bool v) {
     _p.setBool('lastThird', v);
     revision.value++;
   }
 
-  /// Friday and fasting reminders: off until asked for.
-  bool asked(String name) => _p.getBool('ask_$name') ?? false;
-  void setAsked(String name, bool on) {
+  /// Friday and fasting reminders: on until switched off.
+  bool reminds(String name) => _p.getBool('ask_$name') ?? true;
+  void setReminds(String name, bool on) {
     _p.setBool('ask_$name', on);
     revision.value++;
   }
@@ -186,6 +186,9 @@ class Store {
     _p.setStringList('kin', v);
     revision.value++;
   }
+
+  bool get askedNotifications => _p.getBool('askedNotifications') ?? false;
+  set askedNotifications(bool v) => _p.setBool('askedNotifications', v);
 
   int? get workAt => _p.getInt('workAt');
   int? get workEnd => _p.getInt('workEnd');
@@ -259,6 +262,7 @@ class Store {
   set catalog(String? v) =>
       v == null ? _p.remove('catalog') : _p.setString('catalog', v);
 
+  bool reminderChosen(String slot) => _p.containsKey('reminder_$slot');
   bool reminderOn(String slot) => _p.getBool('reminder_$slot') ?? false;
   int reminderMinute(String slot) =>
       _p.getInt('reminderAt_$slot') ??
