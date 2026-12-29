@@ -17,9 +17,6 @@ import com.google.android.gms.location.GeofencingRequest
 import com.google.android.gms.location.LocationServices
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * The smart reminders. Dart decides what to say and when and hands over a plan;
@@ -29,7 +26,7 @@ import java.util.Locale
 object Nudges {
     private const val FIRE = "mithqal.NUDGE"
     const val GEOFENCE = "mithqal.GEOFENCE"
-    private const val MUTE = "mithqal.MUTE"
+    private const val DISMISS = "mithqal.DISMISS"
     private const val CHANNEL = "nudges"
     private const val MINUTE = 60_000L
 
@@ -55,7 +52,7 @@ object Nudges {
             .putStringSet("inside", inside(context).filter { it.substringBefore(':') in ids }.toSet())
             .apply()
         if (gone.isNotEmpty()) {
-            val keys = gone.flatMap { listOf("$it:home", "$it:mosque") }
+            val keys = gone.flatMap { listOf("$it:home", "$it:mosque", "$it:home:near", "$it:mosque:near") }
             LocationServices.getGeofencingClient(context).removeGeofences(keys)
         }
         watch(context)
@@ -136,16 +133,12 @@ object Nudges {
     fun watch(context: Context) {
         val list = JSONArray(places(context))
         if (list.length() == 0 || !hasLocation(context) || !hasBackground(context)) return
-        val fences = (0 until list.length()).map {
+        // Two circles a place: a wide one to greet on the way in, and a tight
+        // one so that leaving is noticed early.
+        val fences = (0 until list.length()).flatMap {
             val place = list.getJSONObject(it)
-            val type = place.getString("type")
-            Geofence.Builder()
-                .setRequestId(place.getString("id") + ":" + type)
-                .setCircularRegion(place.getDouble("lat"), place.getDouble("lng"), if (type == "home") 100f else 80f)
-                .setExpirationDuration(Geofence.NEVER_EXPIRE)
-                .setNotificationResponsiveness(60_000)
-                .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER or Geofence.GEOFENCE_TRANSITION_EXIT)
-                .build()
+            val id = place.getString("id") + ":" + place.getString("type")
+            listOf(fence(place, id, 100f), fence(place, "$id:near", 220f))
         }
         val request = GeofencingRequest.Builder()
             .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER)
@@ -159,9 +152,21 @@ object Nudges {
         }
     }
 
+    private fun fence(place: JSONObject, id: String, radius: Float): Geofence = Geofence.Builder()
+        .setRequestId(id)
+        .setCircularRegion(place.getDouble("lat"), place.getDouble("lng"), radius)
+        .setExpirationDuration(Geofence.NEVER_EXPIRE)
+        .setNotificationResponsiveness(0)
+        .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER or Geofence.GEOFENCE_TRANSITION_EXIT)
+        .build()
+
+    /** `home` and `mosque` for the circles we are in, for the home screen. */
+    fun insideTypes(c: Context): List<String> =
+        inside(c).filter { !it.endsWith(":near") }.map { it.substringAfter(':') }.distinct()
+
     /** A place saved by standing in it: we are already inside, so say nothing. */
     fun markInside(context: Context, key: String) {
-        prefs(context).edit().putStringSet("inside", inside(context) + key).apply()
+        prefs(context).edit().putStringSet("inside", inside(context) + key + "$key:near").apply()
     }
 
     private fun moved(context: Context, intent: Intent) {
@@ -174,7 +179,12 @@ object Nudges {
             if (entered == (key in now)) continue // No change, no message.
             prefs(context).edit().putStringSet("inside", if (entered) now + key else now - key).apply()
             if (System.currentTimeMillis() < prefs(context).getLong("quietUntil", 0)) continue
-            say(context, key.substringAfter(':'), entered)
+            // The wide circle speaks on the way in, the tight one on the way out.
+            if (entered != key.endsWith(":near")) continue
+            val type = key.removeSuffix(":near").substringAfter(':')
+            // A late "you left home" is noise once the mosque is reached.
+            if (type == "home" && !entered && at(context, "mosque")) continue
+            say(context, type, entered)
         }
     }
 
@@ -200,10 +210,7 @@ object Nudges {
         show(context, 505, message.getString("title"), message.getString("body"))
     }
 
-    private fun today() = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-
     private fun show(context: Context, id: Int, title: String, body: String) {
-        if (prefs(context).getString("muted", "") == today()) return
         val manager = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
@@ -224,19 +231,21 @@ object Nudges {
             .setStyle(Notification.BigTextStyle().bigText(body))
             .setContentIntent(open)
             .setAutoCancel(true)
-            .addAction(Notification.Action.Builder(null, "كفاية النهارده", broadcast(context, MUTE, 302)).build())
+            .addAction(Notification.Action.Builder(null, "تمام", dismiss(context, id)).build())
         manager.notify(id, builder.build())
     }
+
+    private fun dismiss(context: Context, id: Int): PendingIntent = PendingIntent.getBroadcast(
+        context, 600 + id, Intent(context, NudgeReceiver::class.java).setAction(DISMISS).putExtra("id", id),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
     fun handle(context: Context, intent: Intent) {
         when (intent.action) {
             FIRE -> fire(context)
             GEOFENCE -> moved(context, intent)
-            MUTE -> {
-                prefs(context).edit().putString("muted", today()).apply()
-                val manager = context.getSystemService(NotificationManager::class.java)
-                (500..505).forEach { manager.cancel(it) }
-            }
+            DISMISS -> context.getSystemService(NotificationManager::class.java)
+                .cancel(intent.getIntExtra("id", 0))
             else -> {
                 if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
                     // We may have moved while off: find out again, silently.

@@ -117,6 +117,18 @@ class Store {
     revision.value++;
   }
 
+  /// `married`, `engaged`, `planning` or `single`; null until answered.
+  String? get status =>
+      _p.getString('status') ?? (marriedAnswer == true ? 'married' : null);
+  set status(String? v) {
+    answer('married', v == null ? null : v == 'married');
+    _setString('status', v);
+  }
+
+  /// Counts openings, so the home screen offers something else each time.
+  int get turn => _p.getInt('turn') ?? 0;
+  void nextTurn() => _p.setInt('turn', turn + 1);
+
   bool get aboutDone => _p.getBool('aboutDone') ?? false;
   set aboutDone(bool v) => _setBool('aboutDone', v);
 
@@ -154,6 +166,8 @@ class Store {
   int? get sleepAt => _p.getInt('sleepAt');
   set sleepAt(int? v) => _setInt('sleepAt', v);
   int? get workAt => _p.getInt('workAt');
+  int? get workEnd => _p.getInt('workEnd');
+  set workEnd(int? v) => _setInt('workEnd', v);
   set workAt(int? v) => _setInt('workAt', v);
 
   /// Weekdays worked, as in [DateTime.weekday]. Friday off by default.

@@ -83,6 +83,11 @@ class Native {
   static Future<String> places() async => await _call<String>('places') ?? '[]';
   static Future<void> setPlaces(String places, {String? inside}) =>
       _call('setPlaces', {'places': places, 'inside': inside});
+
+  /// `home` and `mosque` for the saved places we are in now.
+  static Future<List<String>> inside() async => [
+    ...?(await _call<List<dynamic>>('inside'))?.cast<String>(),
+  ];
   static Future<void> setNudges(String plan) => _call('setNudges', plan);
 
   static Future<bool> canInstall() async =>

@@ -7,6 +7,7 @@ import 'package:mithqal/main.dart';
 import 'package:mithqal/screens/home_screen.dart';
 import 'package:mithqal/screens/prayer_screen.dart';
 import 'package:mithqal/services/forsa.dart';
+import 'package:mithqal/services/moment.dart';
 import 'package:mithqal/services/niyyat.dart';
 import 'package:mithqal/services/nudges.dart';
 import 'package:mithqal/services/store.dart';
@@ -100,6 +101,25 @@ void main() {
       texts(workNiyyat(father: false, mother: false)),
       contains('أدعي لأبويا وأمي وأتصدق عنهم'),
     );
+  });
+
+  test('the moment follows the adhan and the place', () {
+    final day = DateTime(2026, 12, 29);
+    DateTime t(int h, int m) => DateTime(2026, 12, 29, h, m);
+    final adhans = [t(5, 16), t(11, 57), t(14, 45), t(17, 5), t(18, 28)];
+    Moment at(int h, int m, {bool mosque = false}) =>
+        momentAt(t(h, m), adhans, iqamaAfter, inMosque: mosque);
+    expect(day.day, 29);
+    expect(at(14, 46, mosque: true).titles.first, 'أربع قبل العصر');
+    expect(at(17, 6, mosque: true).titles, isNot(contains('أربع قبل العصر')));
+    expect(at(15, 10).prayed, 'العصر');
+    expect(at(16, 0).adhkar, 'evening');
+    expect(at(13, 0).titles, isEmpty);
+    final titles = {for (final f in all) f.title};
+    for (var h = 0; h < 24; h++) {
+      expect(titles, containsAll(at(h, 1).titles));
+      expect(titles, containsAll(at(h, 1, mosque: true).titles));
+    }
   });
 
   test('the Asr sunnah waits for the adhan', () {
@@ -235,11 +255,11 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
-      find.byTooltip('تذكيراتي'),
+      find.byTooltip('الإعدادات'),
       -300,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.byTooltip('تذكيراتي'));
+    await tester.tap(find.byTooltip('الإعدادات'));
     await tester.pumpAndSettle();
     expect(find.text('البيت والمساجد'), findsOneWidget);
     await shot(tester, 'habits');
@@ -258,7 +278,6 @@ void main() {
 
     for (final (tab, name) in const [
       ('داخل على إيه؟', 'situations'),
-      ('بعد الصلاة', 'prayer'),
       ('الفضائل', 'library'),
     ]) {
       await tester.tap(find.text(tab).last);

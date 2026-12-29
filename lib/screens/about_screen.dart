@@ -42,7 +42,7 @@ class AboutScreen extends StatelessWidget {
                 (v) {
                   store.age = v;
                   if (v == 'u18') {
-                    store.answer('married', null);
+                    store.status = null;
                     store.answer('hasKids', null);
                   }
                 },
@@ -50,9 +50,14 @@ class AboutScreen extends StatelessWidget {
               if (grown) ...[
                 ..._ask(
                   'متجوز؟',
-                  const [(true, 'أيوه'), (false, 'لسه')],
-                  store.marriedAnswer,
-                  (v) => store.answer('married', v),
+                  const [
+                    ('married', 'أيوه'),
+                    ('engaged', 'خاطب'),
+                    ('planning', 'ناوي قريب'),
+                    ('single', 'لسه'),
+                  ],
+                  store.status,
+                  (v) => store.status = v,
                 ),
                 ..._ask(
                   'عندك أولاد؟',

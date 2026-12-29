@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../services/forsa.dart';
 import '../services/insider.dart';
+import '../services/moment.dart';
 import '../services/niyyat.dart';
 import '../services/nudges.dart';
+import '../services/platform.dart';
 import '../services/store.dart';
 import '../services/updater.dart';
 import '../theme/app_theme.dart';
@@ -13,7 +17,6 @@ import 'habits_screen.dart';
 import 'about_screen.dart';
 import 'niyyat_screen.dart';
 import 'prayer_screen.dart';
-import 'publisher_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.all});
@@ -27,12 +30,21 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _tab = 0;
   String _query = '';
+  bool _inMosque = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     Updater.instance.check();
+    _opened();
+  }
+
+  /// A new offer each opening, and where we are may have changed.
+  Future<void> _opened() async {
+    Store.instance.nextTurn();
+    final inside = await Native.inside();
+    if (mounted) setState(() => _inMosque = inside.contains('mosque'));
   }
 
   @override
@@ -46,6 +58,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // The hour, and so what suits it, may have changed.
     if (state == AppLifecycleState.resumed) {
       setState(() {});
+      _opened();
       Updater.instance.check();
     }
   }
@@ -59,7 +72,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           builder: (context, _, _) => switch (_tab) {
             0 => _now(context),
             1 => _situations(context),
-            2 => PrayerView(all: widget.all),
             _ => _library(context),
           },
         ),
@@ -75,10 +87,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           NavigationDestination(
             icon: Icon(Icons.directions_walk),
             label: 'داخل على إيه؟',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.mosque_outlined),
-            label: 'بعد الصلاة',
           ),
           NavigationDestination(
             icon: Icon(Icons.auto_stories_outlined),
@@ -105,14 +113,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final c = context.colors;
     final store = Store.instance;
     final done = store.doneToday;
-    final (fajr, asr) = fajrAndAsr(clock(), store.prayerAt);
-    final picks = pickNow(widget.all, clock(), done, fajr: fajr, asr: asr);
-    final niyya = todayNiyya(
-      store.myNiyyat,
-      store.ownNiyyat,
-      work: store.readyWorkNiyyat,
+    final now = clock();
+    final moment = momentAt(
+      now,
+      adhansOn(now, store.prayerAt),
+      iqamaAfter,
+      inMosque: _inMosque,
     );
-    final top = picks.first;
+    final picks = pickNow(widget.all, now, done);
+    // The moment's own first; otherwise take turns among what suits the hour.
+    final due = [
+      for (final t in moment.titles) widget.all.firstWhere((f) => f.title == t),
+    ].where((f) => !done.contains(f.id));
+    final open = picks.where((f) => !done.contains(f.id)).toList();
+    final top =
+        due.firstOrNull ??
+        (open.isEmpty ? picks.first : open[store.turn % open.length]);
     final habits = [
       for (final id in store.habits) ...widget.all.where((f) => f.id == id),
     ];
@@ -125,19 +141,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             const Wordmark(size: 40),
             const Spacer(),
             IconButton(
-              tooltip: 'تذكيراتي',
+              tooltip: 'الإعدادات',
               onPressed: () => _openHabits(context),
-              icon: const Icon(Icons.notifications_none),
-            ),
-            IconButton(
-              tooltip: 'عن الناشر',
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      const TrackScreen('publisher', child: PublisherScreen()),
-                ),
-              ),
-              icon: const Icon(Icons.info_outline),
+              icon: const Icon(Icons.settings_outlined),
             ),
           ],
         ),
@@ -152,7 +158,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'فرصتك دلوقتي',
+                moment.label.isEmpty
+                    ? 'فرصتك دلوقتي'
+                    : 'فرصتك دلوقتي · ${moment.label}',
                 style: TextStyle(fontSize: 13, color: c.accent),
               ),
               Text(
@@ -193,34 +201,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ),
         const SizedBox(height: 10),
-        SoftCard(
-          color: c.soft,
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const TrackScreen('niyya', child: NiyyatScreen()),
-            ),
-          ),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                niyya == null ? 'نيتك في الشغل إيه؟' : 'جدد نيتك في الشغل',
-                style: TextStyle(fontSize: 13, color: c.muted),
-              ),
-              Text(
-                niyya?.text ?? 'دوس واختارها بنفسك',
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
+        if (moment.prayed case final prayed?) ...[
+          _afterPrayerCard(context, prayed),
+          const SizedBox(height: 10),
+        ],
+        if (moment.adhkar case final time?) ...[
+          _adhkarCard(context, time),
+          const SizedBox(height: 10),
+        ],
+        const _NiyyaCard(),
         ..._setup(context),
         if (picks.length > 1) _heading('وكمان في الوقت ده'),
-        for (final f in picks.skip(1).take(3)) ForsaTile(f),
+        for (final f in picks.where((f) => f.id != top.id).take(3))
+          ForsaTile(f),
         if (habits.isNotEmpty) _heading('اللي بتواظب عليه'),
         for (final f in habits) ForsaTile(f),
         const SizedBox(height: 8),
@@ -258,6 +251,50 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ],
     );
   }
+
+  Widget _afterPrayerCard(BuildContext context, String prayed) => SoftCard(
+    padding: const EdgeInsets.all(16),
+    onTap: () => _openAfterPrayer(context),
+    child: Text(
+      'صليت $prayed؟ أذكار بعد الصلاة',
+      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+    ),
+  );
+
+  void _openAfterPrayer(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        appBar: AppBar(),
+        body: SafeArea(child: PrayerView(all: widget.all)),
+      ),
+    ),
+  );
+
+  Widget _adhkarCard(BuildContext context, String time) => SoftCard(
+    padding: const EdgeInsets.fromLTRB(8, 12, 16, 4),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          time == 'morning' ? 'وقت أذكار الصباح' : 'وقت أذكار المساء',
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: TextButton(
+            onPressed: () {
+              Insider.instance.count('family_tap');
+              Native.openApp(
+                'com.salahpath.app.azkar',
+                'https://github.com/YahiaMohamad/azkar/releases/latest',
+              );
+            },
+            child: const Text('اقراها في طمأنينة'),
+          ),
+        ),
+      ],
+    ),
+  );
 
   void _openHabits(BuildContext context) => Navigator.of(context).push(
     MaterialPageRoute<void>(
@@ -334,6 +371,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             spacing: 10,
             runSpacing: 10,
             children: [
+              SizedBox(
+                width: (box.maxWidth - 10) / 2,
+                child: SoftCard(
+                  color: c.soft,
+                  onTap: () => _openAfterPrayer(context),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 20,
+                    horizontal: 8,
+                  ),
+                  child: Column(
+                    children: [
+                      const Text(
+                        'خلصت صلاة',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        'أذكار بعدها',
+                        style: TextStyle(fontSize: 12, color: c.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               for (final (name, under, titles) in situations)
                 SizedBox(
                   width: (box.maxWidth - 10) / 2,
@@ -466,6 +529,95 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The chosen work intentions, one sliding up after the other.
+class _NiyyaCard extends StatefulWidget {
+  const _NiyyaCard();
+
+  @override
+  State<_NiyyaCard> createState() => _NiyyaCardState();
+}
+
+class _NiyyaCardState extends State<_NiyyaCard> {
+  Timer? _timer;
+  int _at = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (_mine().length > 1) setState(() => _at++);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  List<String> _mine() {
+    final store = Store.instance;
+    final ready = [
+      ...store.readyWorkNiyyat,
+      for (final (_, _, n) in jobNiyyat) n,
+    ];
+    return [
+      for (final raw in store.ownNiyyat)
+        if (OwnNiyya.parse(raw).occasion == 'work') OwnNiyya.parse(raw).text,
+      for (final n in ready)
+        if (store.myNiyyat.contains(n.text)) n.text,
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final mine = _mine();
+    final text = mine.isEmpty ? 'دوس واختارها بنفسك' : mine[_at % mine.length];
+    return SoftCard(
+      color: c.soft,
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const TrackScreen('niyya', child: NiyyatScreen()),
+        ),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            mine.isEmpty ? 'نيتك في الشغل إيه؟' : 'جدد نيتك في الشغل',
+            style: TextStyle(fontSize: 13, color: c.muted),
+          ),
+          ClipRect(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 450),
+              transitionBuilder: (child, a) => SlideTransition(
+                position: Tween(
+                  begin: Offset(0, child.key == ValueKey(text) ? 1 : -1),
+                  end: Offset.zero,
+                ).animate(a),
+                child: FadeTransition(opacity: a, child: child),
+              ),
+              child: SizedBox(
+                key: ValueKey(text),
+                width: double.infinity,
+                child: Text(
+                  text,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -93,34 +93,6 @@ class NiyyatScreen extends StatelessWidget {
               if (_mine(context, 'other').isNotEmpty) _title('حاجة تانية'),
               ..._mine(context, 'other'),
               const SizedBox(height: 24),
-              _title('في بيتك (لو حابب)'),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  FilterChip(
-                    label: const Text('متجوز'),
-                    selected: store.married,
-                    onSelected: (on) => store.married = on,
-                  ),
-                  FilterChip(
-                    label: const Text('عندي أولاد'),
-                    selected: store.hasKids,
-                    onSelected: (on) => store.hasKids = on,
-                  ),
-                  if (store.married)
-                    for (final (key, label) in const [
-                      ('m', 'راجل'),
-                      ('f', 'ست'),
-                    ])
-                      ChoiceChip(
-                        label: Text(label),
-                        selected: store.gender == key,
-                        onSelected: (on) => store.gender = on ? key : null,
-                      ),
-                ],
-              ),
-              const SizedBox(height: 8),
               if (hasWeak && store.showWeak == null) _askWeak(context),
               if (family.isNotEmpty) _title('للجواز'),
               for (final n in family.where(shown)) _card(context, n),

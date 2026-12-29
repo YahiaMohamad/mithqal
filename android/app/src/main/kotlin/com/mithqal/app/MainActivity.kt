@@ -132,6 +132,7 @@ class MainActivity : FlutterActivity() {
             "requestLocation" -> requestLocation(result, call.arguments == true)
             "currentLocation" -> currentLocation(result)
             "places" -> result.success(Nudges.places(this))
+            "inside" -> result.success(Nudges.insideTypes(this))
             "setPlaces" -> {
                 call.argument<String>("inside")?.let { Nudges.markInside(this, it) }
                 Nudges.savePlaces(this, call.argument("places")!!)

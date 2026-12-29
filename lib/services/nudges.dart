@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:adhan/adhan.dart';
 
+import 'moment.dart';
 import 'niyyat.dart';
 import 'platform.dart';
 import 'store.dart';
@@ -121,32 +122,52 @@ bool _within(DateTime d, DateTime a, DateTime b) =>
 
 /// Minutes from the adhan to the iqama, roughly as in Egypt.
 const iqamaAfter = [20, 15, 15, 8, 15];
-const _prayerNames = ['الفجر', 'الظهر', 'العصر', 'المغرب', 'العشاء'];
 
-/// Today's adhan of Fajr and Asr, for what is prayed right after them.
-(DateTime, DateTime) fajrAndAsr(DateTime now, (double, double) at) {
+/// Today's five adhans at [at].
+List<DateTime> adhansOn(DateTime day, (double, double) at) {
   final times = PrayerTimes(
     Coordinates(at.$1, at.$2),
-    DateComponents.from(now),
+    DateComponents.from(day),
     CalculationMethod.egyptian.getParameters()..madhab = Madhab.shafi,
   );
-  return (times.fajr.toLocal(), times.asr.toLocal());
+  return [
+    for (final t in [
+      times.fajr,
+      times.dhuhr,
+      times.asr,
+      times.maghrib,
+      times.isha,
+    ])
+      t.toLocal(),
+  ];
 }
 
 /// A lesson the person added: weekly, reminded an hour before.
 class Lesson {
-  const Lesson(this.name, this.weekday, this.minute);
+  const Lesson(this.name, this.weekday, this.minute, [this.place]);
 
   factory Lesson.parse(String raw) {
     final j = json.decode(raw) as Map<String, dynamic>;
-    return Lesson(j['name'] as String, j['day'] as int, j['minute'] as int);
+    return Lesson(
+      j['name'] as String,
+      j['day'] as int,
+      j['minute'] as int,
+      j['place'] as String?,
+    );
   }
 
   final String name;
   final int weekday, minute;
 
-  String encode() =>
-      json.encode({'name': name, 'day': weekday, 'minute': minute});
+  /// The name of a saved mosque, if the person tied the lesson to one.
+  final String? place;
+
+  String encode() => json.encode({
+    'name': name,
+    'day': weekday,
+    'minute': minute,
+    if (place != null) 'place': place,
+  });
 }
 
 /// Everything to be said over the coming weeks, oldest first. Pure, so it can
@@ -196,7 +217,7 @@ List<Map<String, Object>> buildEvents(
           'until': adhan
               .add(Duration(minutes: iqamaAfter[p]))
               .millisecondsSinceEpoch,
-          'title': 'أذّن ${_prayerNames[p]}',
+          'title': 'أذّن ${prayerNames[p]}',
           'body': !man
               ? _prayOnTime
               : friday
@@ -219,21 +240,27 @@ List<Map<String, Object>> buildEvents(
     }
     final work = store.workAt;
     if (work != null && store.workDays.contains(day.weekday)) {
-      final niyya = todayNiyya(
-        store.myNiyyat,
-        store.ownNiyyat,
-        day: n,
-        work: store.readyWorkNiyyat,
-      );
-      add(clockAt(work), {
-        'kind': 'work',
-        'title': niyya == null ? 'نيتك إيه النهارده؟' : 'جدد نيتك',
-        'body': niyya == null
-            ? 'افتح مِثقال واختار نيتك في الشغل.'
-            : niyya.hadith.isEmpty
-            ? niyya.text
-            : '${niyya.text}. «${niyya.hadith}» (${niyya.reference})',
-      });
+      // At the start, then every two and a half hours until work ends; a
+      // night shift ends on the next day.
+      var end = store.workEnd ?? work;
+      if (end < work) end += 24 * 60;
+      for (var m = work, k = 0; m <= end; m += 150, k++) {
+        final niyya = todayNiyya(
+          store.myNiyyat,
+          store.ownNiyyat,
+          day: n + k,
+          work: store.readyWorkNiyyat,
+        );
+        add(clockAt(work).add(Duration(minutes: m - work)), {
+          'kind': 'work',
+          'title': niyya == null ? 'نيتك إيه النهارده؟' : 'جدد نيتك',
+          'body': niyya == null
+              ? 'افتح مِثقال واختار نيتك في الشغل.'
+              : niyya.hadith.isEmpty
+              ? niyya.text
+              : '${niyya.text}. «${niyya.hadith}» (${niyya.reference})',
+        });
+      }
     }
     if (store.nudge('daily')) {
       final (title, body) = isRamadan(day) && n.isEven
@@ -250,7 +277,9 @@ List<Map<String, Object>> buildEvents(
       if (lesson.weekday != day.weekday) continue;
       add(clockAt(lesson.minute).subtract(const Duration(hours: 1)), {
         'kind': 'lesson',
-        'title': 'درسك بعد ساعة: ${lesson.name}',
+        'title':
+            'درسك بعد ساعة: ${lesson.name}'
+            '${lesson.place == null ? '' : ' (${lesson.place})'}',
         'body':
             '«من سلك طريقًا يلتمس فيه علمًا سهّل الله له به طريقًا إلى الجنة». (مسلم 2699)',
       });

@@ -1,0 +1,74 @@
+/// What the clock and the place say is worth doing right now.
+class Moment {
+  const Moment({
+    this.label = '',
+    this.titles = const [],
+    this.prayed,
+    this.adhkar,
+  });
+
+  /// A few words on why now, or empty.
+  final String label;
+
+  /// Opportunities that belong to this moment, best first.
+  final List<String> titles;
+
+  /// The prayer just finished, when its adhkar are due.
+  final String? prayed;
+
+  /// `morning` or `evening` while their time lasts.
+  final String? adhkar;
+}
+
+const prayerNames = ['الفجر', 'الظهر', 'العصر', 'المغرب', 'العشاء'];
+
+/// The sunnah prayed between the adhan and the iqama; none for the others.
+const _before = {0: 'ركعتا الفجر', 1: 'السنن الرواتب', 2: 'أربع قبل العصر'};
+
+/// [adhans] are today's five, [iqama] the minutes after each.
+Moment momentAt(
+  DateTime now,
+  List<DateTime> adhans,
+  List<int> iqama, {
+  bool inMosque = false,
+}) {
+  DateTime after(int p, int extra) =>
+      adhans[p].add(Duration(minutes: iqama[p] + extra));
+  bool within(DateTime a, DateTime b) => !now.isBefore(a) && now.isBefore(b);
+
+  final adhkar = within(after(0, 0), adhans[0].add(const Duration(hours: 5)))
+      ? 'morning'
+      : within(after(2, 0), adhans[4])
+      ? 'evening'
+      : null;
+  for (var p = 0; p < 5; p++) {
+    if (within(adhans[p], after(p, 0))) {
+      return Moment(
+        label: inMosque
+            ? 'مستنيين إقامة ${prayerNames[p]}'
+            : 'أذّن ${prayerNames[p]}',
+        titles: [
+          if (!inMosque) 'بعد الأذان',
+          if (_before[p] case final sunnah?) sunnah,
+          'دعاء بين الأذان والإقامة',
+          'الدعاء في السجود',
+        ],
+        adhkar: adhkar,
+      );
+    }
+    if (within(after(p, 0), after(p, 40))) {
+      return Moment(
+        label: 'بعد ${prayerNames[p]}',
+        prayed: prayerNames[p],
+        adhkar: adhkar,
+      );
+    }
+  }
+  return Moment(
+    label: inMosque ? 'وانت في المسجد' : '',
+    titles: inMosque
+        ? const ['داخل وخارج المسجد', 'الدعاء في السجود']
+        : const [],
+    adhkar: adhkar,
+  );
+}

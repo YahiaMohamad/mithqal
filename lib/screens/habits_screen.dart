@@ -6,6 +6,8 @@ import '../services/platform.dart';
 import '../services/store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
+import 'about_screen.dart';
+import 'publisher_screen.dart';
 import 'reminders_sheet.dart';
 
 const _days = {
@@ -29,7 +31,7 @@ Future<int?> _pickTime(BuildContext context, int initial) async {
   return t == null ? null : t.hour * 60 + t.minute;
 }
 
-/// Everything the person may tell us, each optional, each unlocking something.
+/// The one place for everything that can be set.
 class HabitsScreen extends StatefulWidget {
   const HabitsScreen({super.key});
 
@@ -148,10 +150,15 @@ class _HabitsScreenState extends State<HabitsScreen>
     }
     final id = '${clock().millisecondsSinceEpoch}';
     final mosques = _places.where((p) => p.type == 'mosque').length;
+    var name = 'البيت';
+    if (type == 'mosque') {
+      name = await _askName('مسجد ${mosques + 1}') ?? 'مسجد ${mosques + 1}';
+      if (!mounted) return;
+    }
     final place = Place(
       id,
       type,
-      type == 'home' ? 'البيت' : 'مسجد ${mosques + 1}',
+      name,
       (here['lat'] as num).toDouble(),
       (here['lng'] as num).toDouble(),
     );
@@ -167,6 +174,25 @@ class _HabitsScreenState extends State<HabitsScreen>
     await Nudges.sync();
     await _refresh();
     if (mounted) setState(() => _busy = false);
+  }
+
+  Future<String?> _askName(String initial) async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => _NameDialog(initial),
+    );
+    final t = name?.trim() ?? '';
+    return t.isEmpty ? null : t;
+  }
+
+  Future<void> _rename(Place place) async {
+    final name = await _askName(place.name);
+    if (name == null) return;
+    await Nudges.savePlaces([
+      for (final p in _places)
+        p.id == place.id ? Place(p.id, p.type, name, p.lat, p.lng) : p,
+    ]);
+    await _refresh();
   }
 
   Future<void> _removePlace(Place place) async {
@@ -207,7 +233,10 @@ class _HabitsScreenState extends State<HabitsScreen>
   Future<void> _addLesson() async {
     final lesson = await showDialog<Lesson>(
       context: context,
-      builder: (_) => const _LessonDialog(),
+      builder: (_) => _LessonDialog([
+        for (final p in _places)
+          if (p.type == 'mosque') p.name,
+      ]),
     );
     if (lesson == null) return;
     _store.lessons = [..._store.lessons, lesson.encode()];
@@ -237,6 +266,28 @@ class _HabitsScreenState extends State<HabitsScreen>
     ),
   );
 
+  Widget _link(String title, IconData icon, Widget screen) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: SoftCard(
+      padding: const EdgeInsets.all(16),
+      onTap: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => screen)),
+      child: Row(
+        children: [
+          Icon(icon),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
   Widget _switch(String title, bool value, ValueChanged<bool> changed) =>
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
@@ -248,12 +299,13 @@ class _HabitsScreenState extends State<HabitsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(titleSpacing: 0, title: const Text('تذكيراتي')),
+      appBar: AppBar(titleSpacing: 0, title: const Text('الإعدادات')),
       body: ValueListenableBuilder(
         valueListenable: Store.revision,
         builder: (context, _, _) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            _link('عرّفنا عليك', Icons.person_outline, const AboutScreen()),
             _card('البيت والمساجد', 'دعاء الخروج والرجوع، و«انزل بدري».', [
               if (!_fine || !_background)
                 FilledButton(
@@ -279,10 +331,25 @@ class _HabitsScreenState extends State<HabitsScreen>
                     p.type == 'home' ? Icons.home_outlined : Icons.mosque,
                   ),
                   title: Text(p.name),
-                  trailing: IconButton(
-                    tooltip: 'امسح',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => _removePlace(p),
+                  subtitle: const Text('دوس لتغيير الاسم'),
+                  onTap: () => _rename(p),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'على الخريطة',
+                        icon: const Icon(Icons.map_outlined),
+                        onPressed: () => Native.openUrl(
+                          'geo:${p.lat},${p.lng}?q=${p.lat},${p.lng}'
+                          '(${Uri.encodeComponent(p.name)})',
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'امسح',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => _removePlace(p),
+                      ),
+                    ],
                   ),
                 ),
               if (_places.isNotEmpty) ...[
@@ -297,18 +364,6 @@ class _HabitsScreenState extends State<HabitsScreen>
                   (v) => _store.setNudge('adhan', v),
                 ),
               ],
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final (key, label) in const [('m', 'راجل'), ('f', 'ست')])
-                    ChoiceChip(
-                      label: Text(label),
-                      selected: _store.gender == key,
-                      onSelected: (on) => _store.gender = on ? key : null,
-                    ),
-                ],
-              ),
             ]),
             if (_store.showWeak case final weak?)
               _card('المرويّات الضعيفة', 'ضعفها خفيف، وبتتعلّم بكلمة «رُوي».', [
@@ -322,12 +377,26 @@ class _HabitsScreenState extends State<HabitsScreen>
                   child: Text('بنام ${_time(context, t)} · غيّر'),
                 ),
             ]),
-            _card('الشغل', 'نية تتجدد أول ما تبدأ.', [
+            _card('الشغل', 'نية أول ما تبدأ، وكل ساعتين ونص لحد ما تخلص.', [
               _switch('جدد نيتي', _store.workAt != null, _setWork),
               if (_store.workAt case final t?) ...[
                 TextButton(
                   onPressed: () => _setWork(true),
                   child: Text('ببدأ ${_time(context, t)} · غيّر'),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    final end = await _pickTime(
+                      context,
+                      _store.workEnd ?? (t + 8 * 60) % (24 * 60),
+                    );
+                    if (end != null) _store.workEnd = end;
+                  },
+                  child: Text(
+                    _store.workEnd == null
+                        ? 'بتخلص امتى؟ عشان نفكرك على مدار الشغل'
+                        : 'بخلص ${_time(context, _store.workEnd!)} · غيّر',
+                  ),
                 ),
                 Wrap(
                   spacing: 6,
@@ -355,7 +424,8 @@ class _HabitsScreenState extends State<HabitsScreen>
                       contentPadding: EdgeInsets.zero,
                       title: Text(l.name),
                       subtitle: Text(
-                        '${_days[l.weekday]} · ${_time(context, l.minute)}',
+                        '${_days[l.weekday]} · ${_time(context, l.minute)}'
+                        '${l.place == null ? '' : ' · ${l.place}'}',
                       ),
                       trailing: IconButton(
                         tooltip: 'امسح',
@@ -383,6 +453,11 @@ class _HabitsScreenState extends State<HabitsScreen>
             _card('الصبح وبالليل', 'تذكير تفتح بيه التطبيق.', [
               const DailyReminders(),
             ]),
+            _link(
+              'عن الناشر وتطبيقاتنا',
+              Icons.info_outline,
+              const TrackScreen('publisher', child: PublisherScreen()),
+            ),
           ],
         ),
       ),
@@ -391,7 +466,9 @@ class _HabitsScreenState extends State<HabitsScreen>
 }
 
 class _LessonDialog extends StatefulWidget {
-  const _LessonDialog();
+  const _LessonDialog(this.mosques);
+
+  final List<String> mosques;
 
   @override
   State<_LessonDialog> createState() => _LessonDialogState();
@@ -400,6 +477,7 @@ class _LessonDialog extends StatefulWidget {
 class _LessonDialogState extends State<_LessonDialog> {
   final _name = TextEditingController();
   int _day = 6, _minute = 18 * 60;
+  String? _place;
 
   @override
   void dispose() {
@@ -415,7 +493,7 @@ class _LessonDialogState extends State<_LessonDialog> {
       children: [
         TextField(
           controller: _name,
-          decoration: const InputDecoration(labelText: 'اسمه ومكانه'),
+          decoration: const InputDecoration(labelText: 'اسم الدرس'),
         ),
         DropdownButton<int>(
           isExpanded: true,
@@ -426,6 +504,17 @@ class _LessonDialogState extends State<_LessonDialog> {
           ],
           onChanged: (v) => setState(() => _day = v!),
         ),
+        if (widget.mosques.isNotEmpty)
+          DropdownButton<String?>(
+            isExpanded: true,
+            value: _place,
+            items: [
+              const DropdownMenuItem(child: Text('من غير مسجد معين')),
+              for (final m in widget.mosques)
+                DropdownMenuItem(value: m, child: Text(m)),
+            ],
+            onChanged: (v) => setState(() => _place = v),
+          ),
         TextButton(
           onPressed: () async {
             final t = await _pickTime(context, _minute);
@@ -444,9 +533,40 @@ class _LessonDialogState extends State<_LessonDialog> {
         onPressed: () {
           final name = _name.text.trim();
           if (name.isEmpty) return;
-          Navigator.pop(context, Lesson(name, _day, _minute));
+          Navigator.pop(context, Lesson(name, _day, _minute, _place));
         },
         child: const Text('ضيفه'),
+      ),
+    ],
+  );
+}
+
+class _NameDialog extends StatefulWidget {
+  const _NameDialog(this.initial);
+
+  final String initial;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  late final _name = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('اسم المكان'),
+    content: TextField(controller: _name, autofocus: true, maxLength: 40),
+    actions: [
+      FilledButton(
+        onPressed: () => Navigator.pop(context, _name.text),
+        child: const Text('تمام'),
       ),
     ],
   );
