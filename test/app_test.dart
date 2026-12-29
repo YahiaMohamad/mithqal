@@ -75,15 +75,28 @@ void main() {
     expect(Store.instance.monthAtoms, 5);
   });
 
-  test('a picked job takes every other day', () {
+  test('only the intentions the person picked are shown', () {
+    expect(todayNiyya(const [], const []), isNull);
+    final mine = [generalNiyyat.first.text, niyyaOfJob('teacher')!.text];
     final seen = <String>{};
-    for (var d = 1; d <= 10; d++) {
+    for (var d = 1; d <= 4; d++) {
       clock = () => DateTime(2027, 1, d, 12);
-      seen.add(todayNiyya('teacher').text);
-      expect(generalNiyyat, contains(todayNiyya(null)));
+      seen.add(todayNiyya(mine, const [])!.text);
     }
-    expect(seen, contains(niyyaOfJob('teacher')!.text));
-    expect(seen.length, greaterThan(3));
+    expect(seen, mine.toSet());
+
+    final own = [const OwnNiyya('أصلح بين اتنين', 'out').encode()];
+    expect(todayNiyya(mine, own, occasion: 'out')!.text, 'أصلح بين اتنين');
+    expect(mine, contains(todayNiyya(mine, own)!.text));
+  });
+
+  test('the Asr sunnah waits for the adhan', () {
+    final asr = DateTime(2026, 12, 29, 14, 45);
+    List<String> at(int h, int m) =>
+        titlesFor(DateTime(2026, 12, 29, h, m), asr: asr);
+    expect(at(13, 54), isNot(contains('أربع قبل العصر')));
+    expect(at(14, 46).first, 'أربع قبل العصر');
+    expect(at(15, 20), isNot(contains('أربع قبل العصر')));
   });
 
   test('the plan follows what was chosen', () {
@@ -148,9 +161,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(Store.instance.doneToday, isNotEmpty);
 
-    await tester.ensureVisible(find.text('جدد نيتك في الشغل'));
-    await tester.tap(find.text('جدد نيتك في الشغل'));
+    await tester.ensureVisible(find.text('نيتك في الشغل إيه؟'));
+    await tester.tap(find.text('نيتك في الشغل إيه؟'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text(generalNiyyat.first.text));
+    await tester.pumpAndSettle();
+    expect(Store.instance.myNiyyat, [generalNiyyat.first.text]);
+    await shot(tester, 'pick');
+    await tester.tap(find.text('اكتب نية بتاعتك'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'أصلح بين اتنين');
+    await tester.tap(find.text('وانت نازل').last);
+    await tester.tap(find.text('احفظها'));
+    await tester.pumpAndSettle();
+    expect(Store.instance.ownNiyyat, hasLength(1));
     await tester.scrollUntilVisible(find.text('تدريس'), 300);
     await tester.tap(find.text('تدريس'));
     await tester.pumpAndSettle();

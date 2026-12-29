@@ -84,7 +84,6 @@ class Store {
     revision.value++;
   }
 
-  /// `m` or `f`; null until picked.
   bool get married => _p.getBool('married') ?? false;
   set married(bool v) => _setBool('married', v);
   bool get hasKids => _p.getBool('hasKids') ?? false;
@@ -94,6 +93,32 @@ class Store {
   bool? get showWeak => _p.getBool('showWeak');
   set showWeak(bool? v) => v == null ? null : _setBool('showWeak', v);
 
+  /// The work intentions the person picked, by their text.
+  List<String> get myNiyyat => _p.getStringList('myNiyyat') ?? const [];
+  set myNiyyat(List<String> v) {
+    _p.setStringList('myNiyyat', v);
+    revision.value++;
+  }
+
+  /// Intentions the person wrote, as JSON strings.
+  List<String> get ownNiyyat => _p.getStringList('ownNiyyat') ?? const [];
+  set ownNiyyat(List<String> v) {
+    _p.setStringList('ownNiyyat', v);
+    revision.value++;
+  }
+
+  /// Where prayer times are worked out for, as `lat,lng`; Cairo until a
+  /// place is saved. No revision bump: it is only a copy for the screens.
+  (double, double) get prayerAt {
+    final p = (_p.getString('prayerAt') ?? '').split(',');
+    final lat = double.tryParse(p.first), lng = double.tryParse(p.last);
+    return lat == null || lng == null ? (30.0444, 31.2357) : (lat, lng);
+  }
+
+  set prayerAt((double, double) v) =>
+      _p.setString('prayerAt', '${v.$1},${v.$2}');
+
+  /// `m` or `f`; null until picked.
   String? get gender => _p.getString('gender');
   set gender(String? v) => _setString('gender', v);
 

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'store.dart';
 
 /// An intention, with what it rests on. Wording approved by Yahia
@@ -19,8 +21,18 @@ const generalNiyyat = [
     'البخاري 55',
   ),
   Niyya(
-    'أبرّ أبويا وأمي، وأكفي ولادي، وأعفّ نفسي',
-    'إن كان خرج يسعى على ولده صغارًا فهو في سبيل الله، وإن كان خرج يسعى على أبوين شيخين كبيرين فهو في سبيل الله، وإن كان خرج يسعى على نفسه يعفها فهو في سبيل الله',
+    'أبرّ أبويا وأمي',
+    'وإن كان خرج يسعى على أبوين شيخين كبيرين فهو في سبيل الله',
+    'الطبراني، ورجاله رجال الصحيح',
+  ),
+  Niyya(
+    'أكفي ولادي',
+    'إن كان خرج يسعى على ولده صغارًا فهو في سبيل الله',
+    'الطبراني، ورجاله رجال الصحيح',
+  ),
+  Niyya(
+    'أعفّ نفسي',
+    'وإن كان خرج يسعى على نفسه يعفها فهو في سبيل الله',
     'الطبراني، ورجاله رجال الصحيح',
   ),
   Niyya(
@@ -37,6 +49,46 @@ const generalNiyyat = [
     'أقضي حاجة الناس، فيقضي ربنا حاجتي',
     'وَمَنْ كَانَ فِي حَاجَةِ أَخِيهِ كَانَ اللَّهُ فِي حَاجَتِهِ',
     'البخاري 2442',
+  ),
+  Niyya(
+    'أستغنى بشغلي عن سؤال الناس',
+    'لأَنْ يَأْخُذَ أَحَدُكُمْ حَبْلَهُ فَيَأْتِيَ بِحُزْمَةِ الْحَطَبِ عَلَى ظَهْرِهِ فَيَبِيعَهَا فَيَكُفَّ اللَّهُ بِهَا وَجْهَهُ، خَيْرٌ لَهُ مِنْ أَنْ يَسْأَلَ النَّاسَ أَعْطَوْهُ أَوْ مَنَعُوهُ',
+    'البخاري 1471',
+  ),
+  Niyya(
+    'أتقن شغلي عشان ربنا يحب كده',
+    'إن الله يحب إذا عمل أحدكم عملا أن يتقنه',
+    'صحيح الجامع 1880، حسنه الألباني',
+  ),
+  Niyya(
+    'ما يدخلش عليا غير الحلال',
+    'إِنَّ اللَّهَ طَيِّبٌ لاَ يَقْبَلُ إِلاَّ طَيِّبًا',
+    'مسلم 1015',
+  ),
+  Niyya(
+    'أتصدق من رزقي وتبقى إيدي هي العليا',
+    'الْيَدُ الْعُلْيَا خَيْرٌ مِنَ الْيَدِ السُّفْلَى',
+    'البخاري 1429',
+  ),
+  Niyya(
+    'أوصل رحمي من رزقي',
+    'مَنْ سَرَّهُ أَنْ يُبْسَطَ لَهُ فِي رِزْقِهِ، وَأَنْ يُنْسَأَ لَهُ فِي أَثَرِهِ، فَلْيَصِلْ رَحِمَهُ',
+    'البخاري 5986',
+  ),
+  Niyya(
+    'أسعى على أرملة أو مسكين',
+    'السَّاعِي عَلَى الأَرْمَلَةِ وَالْمِسْكِينِ كَالْمُجَاهِدِ فِي سَبِيلِ اللَّهِ',
+    'البخاري 5353',
+  ),
+  Niyya(
+    'أكفل يتيم',
+    'أَنَا وَكَافِلُ الْيَتِيمِ فِي الْجَنَّةِ هَكَذَا',
+    'البخاري 5304',
+  ),
+  Niyya(
+    'أجهّز نفسي للجواز وأعفّها',
+    'ثَلاَثَةٌ حَقٌّ عَلَى اللَّهِ عَوْنُهُمُ: الْمُجَاهِدُ فِي سَبِيلِ اللَّهِ، وَالْمُكَاتَبُ الَّذِي يُرِيدُ الأَدَاءَ، وَالنَّاكِحُ الَّذِي يُرِيدُ الْعَفَافَ',
+    'الترمذي 1655، حسن',
   ),
 ];
 
@@ -204,10 +256,67 @@ Niyya? niyyaOfJob(String? key) {
   return null;
 }
 
-/// A different one each day; with a job picked, every other day is its own.
-Niyya todayNiyya(String? job) {
-  final day = dayOf().millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
-  final own = niyyaOfJob(job);
-  if (own == null) return generalNiyyat[day % generalNiyyat.length];
-  return day.isEven ? own : generalNiyyat[(day ~/ 2) % generalNiyyat.length];
+/// Intentions for stepping out of the house.
+const outNiyyat = [
+  Niyya('أفشي السلام', 'أَفْشُوا السَّلاَمَ بَيْنَكُمْ', 'مسلم 54'),
+  Niyya(
+    'أميط الأذى عن الطريق',
+    'وَأَدْنَاهَا إِمَاطَةُ الأَذَى عَنِ الطَّرِيقِ',
+    'مسلم 35',
+  ),
+  Niyya(
+    'أتبسّم في وش اللي أقابله',
+    'تَبَسُّمُكَ فِي وَجْهِ أَخِيكَ لَكَ صَدَقَةٌ',
+    'الترمذي 1956، حسن',
+  ),
+  Niyya(
+    'لو قدرت أعدّي على مريض',
+    'عَائِدُ الْمَرِيضِ فِي مَخْرَفَةِ الْجَنَّةِ حَتَّى يَرْجِعَ',
+    'مسلم 2568',
+  ),
+];
+
+/// What an intention is for, with its Arabic label.
+const occasions = [
+  ('work', 'في الشغل'),
+  ('out', 'وانت نازل'),
+  ('other', 'حاجة تانية'),
+];
+
+/// An intention the person wrote. No narration is attached to their words.
+class OwnNiyya {
+  const OwnNiyya(this.text, this.occasion);
+
+  factory OwnNiyya.parse(String raw) {
+    final j = json.decode(raw) as Map<String, dynamic>;
+    return OwnNiyya(j['text'] as String, j['for'] as String);
+  }
+
+  final String text, occasion;
+
+  String encode() => json.encode({'text': text, 'for': occasion});
+}
+
+/// One of the intentions the person picked or wrote for [occasion], a
+/// different one each day. Null until they do: we never put one in their mouth.
+/// [own] is the stored form of [OwnNiyya].
+Niyya? todayNiyya(
+  List<String> chosen,
+  List<String> own, {
+  String occasion = 'work',
+  int? day,
+}) {
+  final ready = occasion == 'out'
+      ? outNiyyat
+      : [...generalNiyyat, for (final (_, _, n) in jobNiyyat) n];
+  final mine = [
+    for (final o in own.map(OwnNiyya.parse))
+      if (o.occasion == occasion) Niyya(o.text, '', ''),
+    for (final n in ready)
+      if (chosen.contains(n.text)) n,
+  ];
+  if (mine.isEmpty) return null;
+  final d =
+      day ?? dayOf().millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+  return mine[d % mine.length];
 }

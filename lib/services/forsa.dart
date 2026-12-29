@@ -38,7 +38,12 @@ class Forsa {
 }
 
 /// What suits this hour and weekday, most fitting first.
-List<String> titlesFor(DateTime now) {
+List<String> titlesFor(DateTime now, {DateTime? fajr, DateTime? asr}) {
+  // A sunnah prayed between the adhan and the iqama shows only then.
+  bool justAfter(DateTime? adhan) =>
+      adhan != null &&
+      !now.isBefore(adhan) &&
+      now.isBefore(adhan.add(const Duration(minutes: 30)));
   final h = now.hour;
   // Before 3am still belongs to the evening before.
   final weekday = h < 3
@@ -46,6 +51,8 @@ List<String> titlesFor(DateTime now) {
       : now.weekday;
   final evening = h >= 17 || h < 3;
   return [
+    if (justAfter(asr)) 'أربع قبل العصر',
+    if (justAfter(fajr)) 'ركعتا الفجر',
     if (weekday == DateTime.friday && h >= 3 && h < 13) 'بكّر للجمعة',
     if (weekday == DateTime.friday) 'الصلاة على النبي ﷺ',
     if (evening &&
@@ -53,7 +60,6 @@ List<String> titlesFor(DateTime now) {
       'صيام الاثنين والخميس',
     if (h >= 3 && h < 7) ...[
       'أول ما تصحى',
-      'ركعتا الفجر',
       'الفجر والعشاء في جماعة',
       'الجلوس بعد الفجر',
       'سيد الاستغفار',
@@ -64,7 +70,6 @@ List<String> titlesFor(DateTime now) {
       'سبحان الله وبحمده ١٠٠',
     ] else if (h >= 12 && h < 17) ...[
       'السنن الرواتب',
-      'أربع قبل العصر',
       'كلمتان خفيفتان',
       'ابتسم',
     ] else if (h >= 17 && h < 21) ...[
@@ -82,9 +87,15 @@ List<String> titlesFor(DateTime now) {
 }
 
 /// The opportunities for now: those not yet done come first.
-List<Forsa> pickNow(List<Forsa> all, DateTime now, Set<String> done) {
+List<Forsa> pickNow(
+  List<Forsa> all,
+  DateTime now,
+  Set<String> done, {
+  DateTime? fajr,
+  DateTime? asr,
+}) {
   final picked = [
-    for (final t in titlesFor(now))
+    for (final t in titlesFor(now, fajr: fajr, asr: asr))
       // The first match: «آية الكرسي» by night is the bedtime one.
       all.firstWhere((f) => f.title == t),
   ];

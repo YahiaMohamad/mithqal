@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/forsa.dart';
 import '../services/insider.dart';
 import '../services/niyyat.dart';
+import '../services/nudges.dart';
 import '../services/store.dart';
 import '../services/updater.dart';
 import '../theme/app_theme.dart';
@@ -103,7 +104,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final c = context.colors;
     final store = Store.instance;
     final done = store.doneToday;
-    final picks = pickNow(widget.all, clock(), done);
+    final (fajr, asr) = fajrAndAsr(clock(), store.prayerAt);
+    final picks = pickNow(widget.all, clock(), done, fajr: fajr, asr: asr);
+    final niyya = todayNiyya(store.myNiyyat, store.ownNiyyat);
     final top = picks.first;
     final habits = [
       for (final id in store.habits) ...widget.all.where((f) => f.id == id),
@@ -197,11 +200,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'جدد نيتك في الشغل',
+                niyya == null ? 'نيتك في الشغل إيه؟' : 'جدد نيتك في الشغل',
                 style: TextStyle(fontSize: 13, color: c.muted),
               ),
               Text(
-                todayNiyya(store.job).text,
+                niyya?.text ?? 'دوس واختارها بنفسك',
                 style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w600,
@@ -370,13 +373,48 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               valueListenable: Store.revision,
               builder: (context, _, _) => ListView(
                 padding: const EdgeInsets.all(16),
-                children: [for (final f in list) ForsaTile(f)],
+                children: [
+                  ..._intention(context, name),
+                  for (final f in list) ForsaTile(f),
+                ],
               ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  /// On the way out of the house or to work, the intention comes first.
+  List<Widget> _intention(BuildContext context, String situation) {
+    final occasion = switch (situation) {
+      'خارج من البيت' => 'out',
+      'نازل الشغل' => 'work',
+      _ => null,
+    };
+    if (occasion == null) return const [];
+    final store = Store.instance;
+    final niyya = todayNiyya(
+      store.myNiyyat,
+      store.ownNiyyat,
+      occasion: occasion,
+    );
+    return [
+      SoftCard(
+        color: context.colors.soft,
+        padding: const EdgeInsets.all(16),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const TrackScreen('niyya', child: NiyyatScreen()),
+          ),
+        ),
+        child: Text(
+          niyya == null ? 'اختار نيتك قبل ما تنزل' : 'نيتك: ${niyya.text}',
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+        ),
+      ),
+      const SizedBox(height: 10),
+    ];
   }
 
   Widget _library(BuildContext context) {

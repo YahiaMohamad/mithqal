@@ -123,6 +123,16 @@ bool _within(DateTime d, DateTime a, DateTime b) =>
 const iqamaAfter = [20, 15, 15, 8, 15];
 const _prayerNames = ['الفجر', 'الظهر', 'العصر', 'المغرب', 'العشاء'];
 
+/// Today's adhan of Fajr and Asr, for what is prayed right after them.
+(DateTime, DateTime) fajrAndAsr(DateTime now, (double, double) at) {
+  final times = PrayerTimes(
+    Coordinates(at.$1, at.$2),
+    DateComponents.from(now),
+    CalculationMethod.egyptian.getParameters()..madhab = Madhab.shafi,
+  );
+  return (times.fajr.toLocal(), times.asr.toLocal());
+}
+
 /// A lesson the person added: weekly, reminded an hour before.
 class Lesson {
   const Lesson(this.name, this.weekday, this.minute);
@@ -208,14 +218,15 @@ List<Map<String, Object>> buildEvents(
     }
     final work = store.workAt;
     if (work != null && store.workDays.contains(day.weekday)) {
-      final own = niyyaOfJob(store.job);
-      final niyya = own != null && n.isEven
-          ? own
-          : generalNiyyat[(n ~/ 2) % generalNiyyat.length];
+      final niyya = todayNiyya(store.myNiyyat, store.ownNiyyat, day: n);
       add(clockAt(work), {
         'kind': 'work',
-        'title': 'جدد نيتك',
-        'body': '${niyya.text}. «${niyya.hadith}» (${niyya.reference})',
+        'title': niyya == null ? 'نيتك إيه النهارده؟' : 'جدد نيتك',
+        'body': niyya == null
+            ? 'افتح مِثقال واختار نيتك في الشغل.'
+            : niyya.hadith.isEmpty
+            ? niyya.text
+            : '${niyya.text}. «${niyya.hadith}» (${niyya.reference})',
       });
     }
     if (store.nudge('daily')) {
@@ -269,14 +280,21 @@ class Nudges {
     final all = await places();
     final at =
         all.where((p) => p.type == 'home').firstOrNull ?? all.firstOrNull;
+    if (at != null) store.prayerAt = (at.lat, at.lng);
     final on = enabled(store, all);
+    final out = todayNiyya(store.myNiyyat, store.ownNiyyat, occasion: 'out');
     await Native.setNudges(
       json.encode({
         'events': on ? buildEvents(store, at, now: clock()) : const [],
         'places': {
           if (on && store.nudge('places'))
             for (final e in placeMessages.entries)
-              e.key: {'title': e.value.$1, 'body': e.value.$2},
+              e.key: {
+                'title': e.value.$1,
+                'body': e.key == 'leaveHome' && out != null
+                    ? 'نيتك: ${out.text}\n${e.value.$2}'
+                    : e.value.$2,
+              },
         },
       }),
     );
