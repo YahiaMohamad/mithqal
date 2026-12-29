@@ -173,6 +173,20 @@ class Store {
     revision.value++;
   }
 
+  /// Friday and fasting reminders: off until asked for.
+  bool asked(String name) => _p.getBool('ask_$name') ?? false;
+  void setAsked(String name, bool on) {
+    _p.setBool('ask_$name', on);
+    revision.value++;
+  }
+
+  /// The people the person wants to keep in touch with, as JSON strings.
+  List<String> get kin => _p.getStringList('kin') ?? const [];
+  set kin(List<String> v) {
+    _p.setStringList('kin', v);
+    revision.value++;
+  }
+
   int? get workAt => _p.getInt('workAt');
   int? get workEnd => _p.getInt('workEnd');
   set workEnd(int? v) => _setInt('workEnd', v);

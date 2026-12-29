@@ -41,6 +41,7 @@ object Nudges {
         // The first plan must not replay what has just passed.
         if (!p.contains("done")) p.edit().putLong("done", System.currentTimeMillis()).apply()
         p.edit().putString("plan", plan).apply()
+        ForsaWidget.draw(context)
         schedule(context)
         PlaceService.sync(context)
     }
@@ -111,7 +112,7 @@ object Nudges {
                 val body = if (at(context, "home")) e.optString("body") else e.optString("away")
                 if (body.isNotEmpty()) show(context, 500, e.getString("title"), body)
             } else {
-                val id = mapOf("sleep" to 501, "work" to 502, "daily" to 503, "third" to 506)[kind] ?: 504
+                val id = mapOf("sleep" to 501, "work" to 502, "daily" to 503, "third" to 506, "friday" to 507, "fast" to 508, "kin" to 509)[kind] ?: 504
                 show(context, id, e.getString("title"), e.getString("body"))
             }
         }

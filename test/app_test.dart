@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mithqal/main.dart';
 import 'package:mithqal/screens/home_screen.dart';
 import 'package:mithqal/screens/prayer_screen.dart';
+import 'package:mithqal/services/share_image.dart';
+import 'package:mithqal/services/occasions.dart';
 import 'package:mithqal/services/forsa.dart';
 import 'package:mithqal/services/moment.dart';
 import 'package:mithqal/services/niyyat.dart';
@@ -156,6 +158,47 @@ void main() {
       total += s[1] - s[0];
     }
     expect(total, lessThan(const Duration(hours: 24).inMilliseconds));
+  });
+
+  test('fasts, the week\'s relative, Friday and the widget', () {
+    final store = Store.instance;
+    // Every day of a year: nothing on a feast or in Ramadan.
+    var white = 0, arafa = 0;
+    for (var i = 0; i < 354; i++) {
+      final day = DateTime(2027, 3, 12 + i);
+      final fast = fastOn(day, weekly: false, monthly: true);
+      if (fast?.$1 == 'الأيام البيض') white++;
+      if (fast?.$1 == 'يوم عرفة') arafa++;
+    }
+    expect(arafa, 1);
+    expect(white, inInclusiveRange(30, 33));
+    final kin = [const Kin('أ').encode(), const Kin('ب').encode()];
+    // 2027-01-01 is a Friday: a new week, so the other one.
+    final thu = kinOfWeek(kin, DateTime(2026, 12, 31))!.name;
+    final fri = kinOfWeek(kin, DateTime(2027, 1, 1))!.name;
+    expect(fri, isNot(thu));
+    expect(kinOfWeek(kin, DateTime(2027, 1, 7))!.name, fri);
+    final now = DateTime(2027, 1, 1, 6);
+    expect(Nudges.enabled(store, const []), isFalse);
+    store.setAsked('friday', true);
+    final events = buildEvents(store, null, now: now, days: 1);
+    expect(events.where((e) => e['kind'] == 'friday'), hasLength(2));
+    store.setAsked('friday', false);
+    final widget = widgetTimeline(all, store, now, days: 2);
+    expect(widget.first['t'], now.millisecondsSinceEpoch);
+    expect(widget.length, greaterThan(20));
+    expect(widget.map((e) => e['title']), contains('ساعة الإجابة يوم الجمعة'));
+  });
+
+  testWidgets('the picture to send', (tester) async {
+    await tester.runAsync(fonts);
+    await tester.runAsync(() async {
+      final png = await forsaPicture(all.first);
+      expect(png.length, greaterThan(1000));
+      if (Platform.environment.containsKey('SHOTS')) {
+        File('/tmp/sh/picture.png').writeAsBytesSync(png);
+      }
+    });
   });
 
   test('the Asr sunnah waits for the adhan', () {

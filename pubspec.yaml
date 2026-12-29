@@ -1,7 +1,7 @@
 name: mithqal
 description: مِثقال — فرص الأجر على حسب وقتك وحالك.
 publish_to: 'none'
-version: 0.5.1+1
+version: 0.6.0+1
 
 environment:
   sdk: ^3.9.0
@@ -13,6 +13,7 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  hijri: ^3.0.1
   shared_preferences: ^2.3.0
 
 dev_dependencies:

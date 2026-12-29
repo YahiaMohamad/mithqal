@@ -7,6 +7,7 @@ import '../services/insider.dart';
 import '../services/moment.dart';
 import '../services/niyyat.dart';
 import '../services/nudges.dart';
+import '../services/occasions.dart';
 import '../services/platform.dart';
 import '../services/store.dart';
 import '../services/updater.dart';
@@ -210,6 +211,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ],
         // The work intention belongs to the working hours, once they are known.
         if (store.workAt == null || atWork(store, now)) const _NiyyaCard(),
+        if (kinOfWeek(store.kin, now) case final kin?) _kinCard(context, kin),
         ..._setup(context),
         if (picks.length > 1) _heading('وكمان في الوقت ده'),
         for (final f in picks.where((f) => f.id != top.id).take(3))
@@ -251,6 +253,36 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ],
     );
   }
+
+  Widget _kinCard(BuildContext context, Kin kin) => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: SoftCard(
+      padding: const EdgeInsets.fromLTRB(8, 4, 16, 4),
+      onTap: () => _openHabits(context),
+      child: Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                'الأسبوع ده اسأل على ${kin.name}',
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          if (kin.phone.isNotEmpty)
+            IconButton(
+              tooltip: 'اتصل',
+              icon: const Icon(Icons.call),
+              onPressed: () => Native.openUrl('tel:${kin.phone}'),
+            ),
+        ],
+      ),
+    ),
+  );
 
   Widget _afterPrayerCard(BuildContext context, String prayed) => SoftCard(
     padding: const EdgeInsets.all(16),

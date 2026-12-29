@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:adhan/adhan.dart';
 
+import 'forsa.dart';
+import 'occasions.dart';
 import 'moment.dart';
 import 'niyyat.dart';
 import 'platform.dart';
@@ -300,6 +302,43 @@ List<Map<String, Object>> buildEvents(
             '«من يدعوني فأستجيب له، من يسألني فأعطيه، من يستغفرني فأغفر له». (البخاري 1145)',
       });
     }
+    if (store.asked('friday') && day.weekday == DateTime.friday) {
+      add(clockAt(9 * 60), {
+        'kind': 'friday',
+        'title': 'يوم الجمعة: الكهف والصلاة على النبي ﷺ',
+        'body':
+            '«من قرأ سورة الكهف في يوم الجمعة أضاء له من النور ما بين الجمعتين». (صحيح الجامع 6470)',
+      });
+      add(adhansOn(day, store.prayerAt)[3].subtract(const Duration(hours: 1)), {
+        'kind': 'friday',
+        'title': 'آخر ساعة في الجمعة، ادعُ',
+        'body': '«فالتمسوها آخر ساعة بعد العصر». (أبو داود 1048)',
+      });
+    }
+    // The evening before, in time to mean it and to wake for suhur.
+    final fast = fastOn(
+      DateTime(day.year, day.month, day.day + 1),
+      weekly: store.asked('fastWeekly'),
+      monthly: store.asked('fastMonthly'),
+    );
+    if (fast != null) {
+      add(clockAt(21 * 60), {
+        'kind': 'fast',
+        'title': 'بكرة ${fast.$1}',
+        'body': fast.$2,
+      });
+    }
+    final kin = day.weekday == DateTime.friday && store.nudge('kin')
+        ? kinOfWeek(store.kin, day)
+        : null;
+    if (kin != null) {
+      add(clockAt(16 * 60), {
+        'kind': 'kin',
+        'title': 'اسأل على ${kin.name}',
+        'body':
+            '«من أحب أن يبسط له في رزقه وينسأ له في أثره فليصل رحمه». (البخاري 5986)',
+      });
+    }
     for (final raw in store.lessons) {
       final lesson = Lesson.parse(raw);
       if (lesson.weekday != day.weekday) continue;
@@ -383,11 +422,61 @@ List<List<int>> watchWindows(Store store, DateTime now, {int days = 45}) {
   return out;
 }
 
+/// What the widget shows from each moment on, for a week ahead: the same
+/// choice the home screen makes, taking turns.
+List<Map<String, Object>> widgetTimeline(
+  List<Forsa> all,
+  Store store,
+  DateTime now, {
+  int days = 7,
+}) {
+  final marks = <DateTime>{now};
+  for (var i = 0; i < days; i++) {
+    final day = DateTime(now.year, now.month, now.day + i);
+    final adhans = adhansOn(day, store.prayerAt);
+    for (final h in const [0, 3, 7, 12, 17, 21]) {
+      marks.add(DateTime(day.year, day.month, day.day, h));
+    }
+    for (var p = 0; p < 5; p++) {
+      final iqama = adhans[p].add(Duration(minutes: iqamaAfter[p]));
+      marks.addAll([adhans[p], iqama, iqama.add(const Duration(minutes: 40))]);
+    }
+    marks.add(
+      lastThird(adhans[3].subtract(const Duration(days: 1)), adhans[0]),
+    );
+    marks.add(adhans[3].subtract(const Duration(hours: 1)));
+  }
+  final sorted = [
+    for (final t in marks)
+      if (!t.isBefore(now)) t,
+  ]..sort();
+  return [
+    for (final (i, t) in sorted.indexed)
+      () {
+        final moment = momentAt(t, adhansOn(t, store.prayerAt), iqamaAfter);
+        final picks = pickNow(all, t, const {});
+        final top = moment.titles.isEmpty
+            ? picks[(store.turn + i) % picks.length]
+            : all.firstWhere((f) => f.title == moment.titles.first);
+        return <String, Object>{
+          't': t.millisecondsSinceEpoch,
+          'title': top.title,
+          'text': top.text,
+          'ref': top.reference,
+        };
+      }(),
+  ];
+}
+
 class Nudges {
   /// Whether anything that sends a notification has been turned on. Nothing is
   /// sent to someone who never asked.
   static bool enabled(Store store, List<Place> places) =>
       store.lastThirdNotice ||
+      store.asked('friday') ||
+      store.asked('fastWeekly') ||
+      store.asked('fastMonthly') ||
+      (store.kin.isNotEmpty && store.nudge('kin')) ||
       places.isNotEmpty ||
       store.sleepAt != null ||
       store.workAt != null ||
@@ -416,6 +505,8 @@ class Nudges {
     await Native.setNudges(
       json.encode({
         'events': on ? buildEvents(store, at, now: clock()) : const [],
+        // The home screen widget needs no permission, so no `on` here.
+        'widget': widgetTimeline(await Forsa.load(), store, clock()),
         'watch': on && store.nudge('places') && store.nudge('live')
             ? watchWindows(store, clock())
             : const [],

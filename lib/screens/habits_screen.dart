@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/insider.dart';
 import '../services/niyyat.dart';
 import '../services/nudges.dart';
+import '../services/occasions.dart';
 import '../services/platform.dart';
 import '../services/store.dart';
 import '../theme/app_theme.dart';
@@ -299,6 +300,28 @@ class _HabitsScreenState extends State<HabitsScreen>
     ),
   );
 
+  Future<void> _addKin() async {
+    final kin = await showDialog<Kin>(
+      context: context,
+      builder: (_) => const _KinDialog(),
+    );
+    if (kin == null) return;
+    _store.kin = [..._store.kin, kin.encode()];
+    Insider.instance.count('kin_add');
+    await Native.requestNotifications();
+  }
+
+  Widget _ask2(String title, String under, String name) => SwitchListTile(
+    contentPadding: EdgeInsets.zero,
+    title: Text(title),
+    subtitle: Text(under),
+    value: _store.asked(name),
+    onChanged: (on) async {
+      _store.setAsked(name, on);
+      if (on) await Native.requestNotifications();
+    },
+  );
+
   Widget _card(String title, String under, List<Widget> children) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: SoftCard(
@@ -544,7 +567,53 @@ class _HabitsScreenState extends State<HabitsScreen>
                 ),
               OutlinedButton(onPressed: _lesson, child: const Text('ضيف درس')),
             ]),
+            _section('صلة الرحم', 'ناس عايز تسأل عليهم', Icons.people_outline, [
+              for (final (i, raw) in _store.kin.indexed)
+                Builder(
+                  builder: (context) {
+                    final k = Kin.parse(raw);
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(k.name),
+                      subtitle: k.phone.isEmpty ? null : Text(k.phone),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (k.phone.isNotEmpty)
+                            IconButton(
+                              tooltip: 'اتصل',
+                              icon: const Icon(Icons.call),
+                              onPressed: () => Native.openUrl('tel:${k.phone}'),
+                            ),
+                          IconButton(
+                            tooltip: 'امسح',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () =>
+                                _store.kin = [..._store.kin]..removeAt(i),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              OutlinedButton(onPressed: _addKin, child: const Text('ضيف حد')),
+              if (_store.kin.isNotEmpty)
+                _switch(
+                  'فكرني كل جمعة بواحد منهم',
+                  _store.nudge('kin'),
+                  (v) => _store.setNudge('kin', v),
+                ),
+            ]),
             _group('تذكيرات تانية'),
+            _card('الجمعة والصيام', 'مقفولين لحد ما تفتحهم.', [
+              _ask2('الجمعة', 'الكهف الصبح، وآخر ساعة قبل المغرب.', 'friday'),
+              _ask2('الاثنين والخميس', 'من بالليل.', 'fastWeekly'),
+              _ask2(
+                'الأيام البيض وعرفة وعاشوراء',
+                'بالحساب الفلكي، اتأكد من الرؤية.',
+                'fastMonthly',
+              ),
+            ]),
             _card('على مدار اليوم', 'مرة واحدة العصر: صدقة أو صلة أو ورد.', [
               _switch(
                 'فكرني',
@@ -706,6 +775,63 @@ class _NameDialogState extends State<_NameDialog> {
       FilledButton(
         onPressed: () => Navigator.pop(context, _name.text),
         child: const Text('تمام'),
+      ),
+    ],
+  );
+}
+
+class _KinDialog extends StatefulWidget {
+  const _KinDialog();
+
+  @override
+  State<_KinDialog> createState() => _KinDialogState();
+}
+
+class _KinDialogState extends State<_KinDialog> {
+  final _name = TextEditingController(), _phone = TextEditingController();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('تسأل على مين؟'),
+    scrollable: true,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextField(
+          controller: _name,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'الاسم'),
+        ),
+        TextField(
+          controller: _phone,
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(labelText: 'الرقم (لو حابب)'),
+        ),
+      ],
+    ),
+    actionsAlignment: MainAxisAlignment.center,
+    actionsOverflowAlignment: OverflowBarAlignment.center,
+    actionsOverflowDirection: VerticalDirection.up,
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('إلغاء'),
+      ),
+      FilledButton(
+        onPressed: () {
+          final name = _name.text.trim();
+          if (name.isEmpty) return;
+          final phone = _phone.text.replaceAll(RegExp(r'[^0-9+]'), '');
+          Navigator.pop(context, Kin(name, phone));
+        },
+        child: const Text('ضيفه'),
       ),
     ],
   );

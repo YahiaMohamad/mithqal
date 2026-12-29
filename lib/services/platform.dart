@@ -18,6 +18,7 @@ class Native {
   static Future<int?> takeLaunchCategory() => _call<int>('takeLaunchCategory');
   static Future<void> keepScreenOn(bool on) => _call('keepScreenOn', on);
   static Future<void> share(String text) => _call('share', text);
+  static Future<void> shareImage(Uint8List png) => _call('shareImage', png);
   static Future<void> openUrl(String url) => _call('openUrl', url);
   static Future<void> openApp(String package, String url) =>
       _call('openApp', {'package': package, 'url': url});

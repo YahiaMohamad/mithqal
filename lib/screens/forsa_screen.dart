@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/forsa.dart';
 import '../services/insider.dart';
 import '../services/platform.dart';
+import '../services/share_image.dart';
 import '../services/store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
@@ -64,8 +65,8 @@ class ForsaScreen extends StatelessWidget {
                     style: TextStyle(fontSize: 14, color: c.muted),
                   ),
                   const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
                     children: [
                       TextButton(
                         onPressed: () {
@@ -73,6 +74,13 @@ class ForsaScreen extends StatelessWidget {
                           Native.share(forsa.shareText);
                         },
                         child: const Text('ابعتها لصاحبك'),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          Insider.instance.count('share_picture');
+                          Native.shareImage(await forsaPicture(forsa));
+                        },
+                        child: const Text('صورة'),
                       ),
                       TextButton(
                         onPressed: () => Navigator.of(context).push(

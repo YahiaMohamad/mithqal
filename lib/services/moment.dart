@@ -63,6 +63,14 @@ Moment momentAt(
       adhkar: adhkar,
     );
   }
+  if (now.weekday == DateTime.friday &&
+      within(adhans[3].subtract(const Duration(hours: 1)), adhans[3])) {
+    return Moment(
+      label: 'آخر ساعة في الجمعة',
+      titles: const ['ساعة الإجابة يوم الجمعة', 'الصلاة على النبي ﷺ'],
+      adhkar: adhkar,
+    );
+  }
   for (var p = 0; p < 5; p++) {
     if (within(adhans[p], after(p, 0))) {
       return Moment(

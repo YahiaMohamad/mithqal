@@ -55,6 +55,7 @@ List<String> titlesFor(DateTime now, {DateTime? fajr, DateTime? asr}) {
     if (justAfter(fajr)) 'ركعتا الفجر',
     if (weekday == DateTime.friday && h >= 3 && h < 13) 'بكّر للجمعة',
     if (weekday == DateTime.friday) 'الصلاة على النبي ﷺ',
+    if (weekday == DateTime.friday && h >= 3 && h < 17) 'سورة الكهف يوم الجمعة',
     if (evening &&
         (weekday == DateTime.sunday || weekday == DateTime.wednesday))
       'صيام الاثنين والخميس',

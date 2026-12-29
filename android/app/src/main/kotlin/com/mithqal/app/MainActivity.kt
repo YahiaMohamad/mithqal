@@ -103,6 +103,17 @@ class MainActivity : FlutterActivity() {
                 start(Intent.createChooser(send, null))
                 result.success(null)
             }
+            "shareImage" -> {
+                val dir = File(cacheDir, "share").apply { mkdirs() }
+                val png = File(dir, "mithqal.png").apply { writeBytes(call.arguments as ByteArray) }
+                val uri = FileProvider.getUriForFile(this, "$packageName.files", png)
+                val send = Intent(Intent.ACTION_SEND).setType("image/png")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                send.clipData = android.content.ClipData.newRawUri(null, uri)
+                start(Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                result.success(null)
+            }
             "openUrl" -> {
                 view(call.arguments as String)
                 result.success(null)
