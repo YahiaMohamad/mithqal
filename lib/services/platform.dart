@@ -40,6 +40,8 @@ class Native {
   static Future<void> signOut() => _call('signOut');
 
   static Future<String?> filesDir() => _call<String>('filesDir');
+  /// A random id shared by our apps on this phone (FamilyId.kt).
+  static Future<String> phoneId() async => await _call<String>('phoneId') ?? '';
   static Future<String> device() async => await _call<String>('device') ?? '';
 
   /// A picture chosen by the person, shrunk, as base64 JPEG. Null if none.

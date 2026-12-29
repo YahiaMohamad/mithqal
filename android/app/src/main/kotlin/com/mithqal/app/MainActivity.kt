@@ -122,6 +122,10 @@ class MainActivity : FlutterActivity() {
             "device" -> result.success(
                 "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
             )
+            "phoneId" -> thread {
+                val id = FamilyId.get(applicationContext)
+                runOnUiThread { result.success(id) }
+            }
             "pickImage" -> pickImage(result)
             "requestNotifications" -> requestNotifications(result)
             "setReminder" -> {

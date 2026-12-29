@@ -38,6 +38,7 @@ class Insider {
   Directory? _queue;
   int _version = 0;
   String _device = '';
+  String _phone = '';
 
   /// The screens open now; the last one is on top.
   final _screens = <(Object, String)>[];
@@ -285,7 +286,9 @@ class Insider {
       final date = key.substring(_dayPrefix.length);
       final counts = day['counts'] as Map;
       final seconds = day['seconds'] as int;
-      final code = await _write('PATCH', 'usage/${app}_${date}_$uid', {
+      if (_phone.isEmpty) _phone = await Native.phoneId();
+      final path = 'usage/${app}_${date}_$uid';
+      final doc = <String, Object?>{
         'app': app,
         'date': date,
         'uid': uid,
@@ -297,7 +300,15 @@ class Insider {
         'screens': day['screens'],
         'counts': counts,
         'updatedAt': clock().millisecondsSinceEpoch,
-      }, token);
+      };
+      final phone = {
+        if (_phone.isNotEmpty) 'did': _phone,
+        if (_device.isNotEmpty)
+          'device': _device.substring(0, min(100, _device.length)),
+      };
+      var code = await _write('PATCH', path, {...doc, ...phone}, token);
+      // Older rules refuse the phone fields; the numbers still have to arrive.
+      if (code == 403) code = await _write('PATCH', path, doc, token);
       if (code == 200) _sent(key, day['stamp'] as int);
     }
     final old = _dayKeys();

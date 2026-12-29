@@ -102,7 +102,7 @@ class _PublisherScreenState extends State<PublisherScreen>
               ),
               const SizedBox(height: 8),
               Text(
-                'بنعدّ أرقام استخدام من غير أسماء ولا محتوى، عشان نحسّن التطبيق.',
+                'بنعدّ أرقام استخدام ونوع الموبايل من غير أسماء ولا محتوى، عشان نحسّن التطبيق.',
                 style: TextStyle(fontSize: 12, color: c.muted),
               ),
               if (account.ready) _account(c, account),
