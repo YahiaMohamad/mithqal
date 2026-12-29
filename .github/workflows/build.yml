@@ -1,0 +1,93 @@
+name: build
+
+# Every push is tested and built. A release reaches phones only when the commit
+# message starts with "release:", with the notes taken from release-notes.txt.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+
+      - name: Fill in stock platform files (gradle wrapper)
+        run: |
+          flutter create --platforms android --project-name mithqal --org com.mithqal .
+          rm -rf test/widget_test.dart android/app/src/main/kotlin/com/mithqal/mithqal
+          git status --short
+
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+
+      - name: Signing key (required on main)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            if [ "$GITHUB_REF" = refs/heads/main ]; then
+              echo "::error::KEYSTORE_BASE64 is missing; refusing to build with a debug key"; exit 1
+            fi
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/mithqal.jks"
+          cat > key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEYSTORE_PASSWORD
+          keyAlias=mithqal
+          storeFile=$RUNNER_TEMP/mithqal.jks
+          EOF
+
+      - name: Build
+        run: |
+          flutter build apk --release --build-number=$((100 + GITHUB_RUN_NUMBER))
+          cp build/app/outputs/flutter-apk/app-release.apk mithqal.apk
+
+      - name: Check the APK
+        run: |
+          rm -f key.properties
+          BT=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | tail -1)
+          "$BT"/apksigner verify --print-certs mithqal.apk | tee /tmp/cert.txt
+          "$BT"/aapt dump badging mithqal.apk | grep -E "^package|uses-permission"
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            grep -qi 'd7b83e0aa83de3e63f14e229cd1ce2c9ffb08873484888e86b1b2e9f69093037' /tmp/cert.txt \
+              || { echo "::error::signed with an unexpected key"; exit 1; }
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mithqal-apk
+          path: mithqal.apk
+
+      - name: Publish the release
+        if: github.ref == 'refs/heads/main' && (startsWith(github.event.head_commit.message, 'release:') || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-$GITHUB_RUN_NUMBER"
+          VER=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
+          jq -n --argjson code $((100 + GITHUB_RUN_NUMBER)) --arg name "$VER" \
+            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/mithqal.apk" \
+            --arg sha "$(sha256sum mithqal.apk | cut -d' ' -f1)" \
+            --arg notes "$(cat release-notes.txt)" \
+            --argjson size "$(stat -c %s mithqal.apk)" \
+            '{versionCode:$code, versionName:$name, apkUrl:$url, sha256:$sha, notes_ar:$notes, sizeBytes:$size}' > latest.json
+          gh release create "$TAG" mithqal.apk latest.json --target "$GITHUB_SHA" --latest \
+            --title "مِثقال $VER" --notes-file release-notes.txt
