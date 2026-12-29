@@ -49,5 +49,10 @@
     <meta-data
         android:name="flutterEmbedding"
         android:value="2"/>
+    <!-- رقم الموبايل المشترك بين تطبيقاتنا؛ بيرد على تطبيقاتنا بس (FamilyId.kt) -->
+    <provider
+        android:name=".FamilyId"
+        android:authorities="${applicationId}.family"
+        android:exported="true"/>
   </application>
 </manifest>
