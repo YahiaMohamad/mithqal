@@ -84,6 +84,64 @@ class Store {
     revision.value++;
   }
 
+  /// `m` or `f`; null until picked.
+  String? get gender => _p.getString('gender');
+  set gender(String? v) => _setString('gender', v);
+
+  /// Minutes of the day; null means that reminder is off.
+  int? get sleepAt => _p.getInt('sleepAt');
+  set sleepAt(int? v) => _setInt('sleepAt', v);
+  int? get workAt => _p.getInt('workAt');
+  set workAt(int? v) => _setInt('workAt', v);
+
+  /// Weekdays worked, as in [DateTime.weekday]. Friday off by default.
+  Set<int> get workDays =>
+      (_p.getStringList('workDays') ?? const ['1', '2', '3', '4', '6', '7'])
+          .map(int.parse)
+          .toSet();
+  set workDays(Set<int> v) {
+    _p.setStringList('workDays', [for (final d in v) '$d']);
+    revision.value++;
+  }
+
+  /// The person's own lessons, as JSON strings.
+  List<String> get lessons => _p.getStringList('lessons') ?? const [];
+  set lessons(List<String> v) {
+    _p.setStringList('lessons', v);
+    revision.value++;
+  }
+
+  /// `places`, `adhan` or `daily`; on until switched off.
+  bool nudge(String name) => _p.getBool('nudge_$name') ?? true;
+  void setNudge(String name, bool on) {
+    _p.setBool('nudge_$name', on);
+    revision.value++;
+  }
+
+  /// The setup card stays away until this moment.
+  int get setupHiddenUntil => _p.getInt('setupHidden') ?? 0;
+  set setupHiddenUntil(int v) {
+    _p.setInt('setupHidden', v);
+    revision.value++;
+  }
+
+  void _setString(String k, String? v) {
+    v == null ? _p.remove(k) : _p.setString(k, v);
+    revision.value++;
+  }
+
+  void _setInt(String k, int? v) {
+    v == null ? _p.remove(k) : _p.setInt(k, v);
+    revision.value++;
+  }
+
+  /// Whether a home or mosque is saved; the places themselves stay native.
+  bool get hasPlace => _p.getBool('hasPlace') ?? false;
+  set hasPlace(bool v) {
+    _p.setBool('hasPlace', v);
+    revision.value++;
+  }
+
   bool get onboarded => _p.getBool('onboarded') ?? false;
   set onboarded(bool v) => _p.setBool('onboarded', v);
 

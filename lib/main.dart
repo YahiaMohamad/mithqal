@@ -8,6 +8,7 @@ import 'screens/signin_screen.dart';
 import 'services/account.dart';
 import 'services/forsa.dart';
 import 'services/insider.dart';
+import 'services/nudges.dart';
 import 'services/store.dart';
 import 'services/updater.dart';
 import 'theme/app_theme.dart';
@@ -40,17 +41,26 @@ class _MithqalAppState extends State<MithqalApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _load();
     Insider.instance.start();
+    Store.revision.addListener(_plan);
+    _plan();
   }
+
+  /// Keeps the reminder plan in step with what the person has chosen.
+  void _plan() => Nudges.sync();
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    Store.revision.removeListener(_plan);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) Insider.instance.start();
+    if (state == AppLifecycleState.resumed) {
+      Insider.instance.start();
+      _plan();
+    }
     if (state == AppLifecycleState.paused) Insider.instance.stop();
   }
 

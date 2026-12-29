@@ -12,6 +12,8 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.view.WindowManager
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -128,6 +130,19 @@ class MainActivity : FlutterActivity() {
             }
             "pickImage" -> pickImage(result)
             "requestNotifications" -> requestNotifications(result)
+            "locationState" -> result.success(locationState())
+            "requestLocation" -> requestLocation(result, call.arguments == true)
+            "currentLocation" -> currentLocation(result)
+            "places" -> result.success(Nudges.places(this))
+            "setPlaces" -> {
+                call.argument<String>("inside")?.let { Nudges.markInside(this, it) }
+                Nudges.savePlaces(this, call.argument("places")!!)
+                result.success(null)
+            }
+            "setNudges" -> {
+                Nudges.save(this, call.arguments as String)
+                result.success(null)
+            }
             "setReminder" -> {
                 Reminders.save(
                     this, call.argument("slot")!!, call.argument("on")!!, call.argument("minute")!!,
@@ -190,8 +205,47 @@ class MainActivity : FlutterActivity() {
         requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7)
     }
 
+    private var locationResult: MethodChannel.Result? = null
+
+    private fun locationState() =
+        mapOf("fine" to Nudges.hasLocation(this), "background" to Nudges.hasBackground(this))
+
+    /** Android wants the two asked apart: first while open, then always. */
+    private fun requestLocation(result: MethodChannel.Result, background: Boolean) {
+        val wanted = if (!background) {
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        } else if (Build.VERSION.SDK_INT >= 29) {
+            arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        } else {
+            return result.success(locationState())
+        }
+        locationResult?.success(locationState())
+        locationResult = result
+        requestPermissions(wanted, 8)
+    }
+
+    private fun currentLocation(result: MethodChannel.Result) {
+        if (!Nudges.hasLocation(this)) return result.success(null)
+        try {
+            LocationServices.getFusedLocationProviderClient(this)
+                .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+                .addOnCompleteListener {
+                    val here = if (it.isSuccessful) it.result else null
+                    result.success(here?.let { l -> mapOf("lat" to l.latitude, "lng" to l.longitude) })
+                }
+        } catch (_: SecurityException) {
+            result.success(null)
+        }
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 8) {
+            Nudges.watch(this)
+            locationResult?.success(locationState())
+            locationResult = null
+            return
+        }
         if (requestCode != 7) return
         permissionResult?.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
         permissionResult = null

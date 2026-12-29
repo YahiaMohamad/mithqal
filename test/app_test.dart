@@ -8,6 +8,7 @@ import 'package:mithqal/screens/home_screen.dart';
 import 'package:mithqal/screens/prayer_screen.dart';
 import 'package:mithqal/services/forsa.dart';
 import 'package:mithqal/services/niyyat.dart';
+import 'package:mithqal/services/nudges.dart';
 import 'package:mithqal/services/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -85,6 +86,43 @@ void main() {
     expect(seen.length, greaterThan(3));
   });
 
+  test('the plan follows what was chosen', () {
+    final store = Store.instance;
+    final now = DateTime(2027, 1, 1, 0, 30); // A Friday.
+    expect(Nudges.enabled(store, const []), isFalse);
+    const home = Place('1', 'home', 'البيت', 30.04, 31.23);
+    store.sleepAt = 0; // Midnight belongs to the night before.
+    store.workAt = 9 * 60;
+    store.lessons = [const Lesson('فقه', 6, 18 * 60).encode()];
+    final events = buildEvents(store, home, now: now, days: 7);
+    final times = [for (final e in events) e['t'] as int];
+    expect(times, [...times]..sort());
+    expect(
+      times.first,
+      greaterThan(
+        now.subtract(const Duration(hours: 1)).millisecondsSinceEpoch,
+      ),
+    );
+    int count(String k) => events.where((e) => e['kind'] == k).length;
+    expect(count('adhan'), 35);
+    expect(count('work'), 6, reason: 'not on Friday');
+    expect(count('lesson'), 1);
+    expect(count('sleep'), 8, reason: 'the one half an hour ago stays');
+    store.gender = 'f';
+    final hers = buildEvents(store, home, now: now, days: 1);
+    expect(
+      hers
+          .where((e) => e['kind'] == 'adhan')
+          .every((e) => !(e['body'] as String).contains('المسجد')),
+      isTrue,
+    );
+    store.setNudge('adhan', false);
+    expect(
+      buildEvents(store, home, now: now).any((e) => e['kind'] == 'adhan'),
+      isFalse,
+    );
+  });
+
   test('search ignores harakat', () {
     expect(plain('الأَعْمَالُ'), 'الاعمال');
   });
@@ -118,6 +156,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(Store.instance.job, 'teacher');
     await shot(tester, 'niyya');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.byTooltip('تذكيراتي'),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byTooltip('تذكيراتي'));
+    await tester.pumpAndSettle();
+    expect(find.text('البيت والمساجد'), findsOneWidget);
+    await shot(tester, 'habits');
+    await tester.scrollUntilVisible(find.text('ضيف درس'), 300);
+    await tester.ensureVisible(find.text('ضيف درس'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ضيف درس'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'تفسير');
+    await tester.tap(find.text('ضيفه'));
+    await tester.pumpAndSettle();
+    expect(Store.instance.lessons, hasLength(1));
+    await tester.scrollUntilVisible(find.text('بالليل'), 300);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 

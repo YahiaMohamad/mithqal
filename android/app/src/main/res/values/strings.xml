@@ -2,4 +2,5 @@
 <resources>
   <string name="app_name">مِثقال</string>
   <string name="channel_reminder">التذكير بالفرص</string>
+    <string name="channel_nudges">تذكيرات ذكية</string>
 </resources>

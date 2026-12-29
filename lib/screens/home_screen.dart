@@ -8,10 +8,10 @@ import '../services/updater.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
 import 'forsa_screen.dart';
+import 'habits_screen.dart';
 import 'niyyat_screen.dart';
 import 'prayer_screen.dart';
 import 'publisher_screen.dart';
-import 'reminders_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.all});
@@ -117,8 +117,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             const Wordmark(size: 40),
             const Spacer(),
             IconButton(
-              tooltip: 'التذكير',
-              onPressed: () => showReminders(context),
+              tooltip: 'تذكيراتي',
+              onPressed: () => _openHabits(context),
               icon: const Icon(Icons.notifications_none),
             ),
             IconButton(
@@ -210,6 +210,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ],
           ),
         ),
+        ..._setup(context),
         if (picks.length > 1) _heading('وكمان في الوقت ده'),
         for (final f in picks.skip(1).take(3)) ForsaTile(f),
         if (habits.isNotEmpty) _heading('اللي بتواظب عليه'),
@@ -248,6 +249,61 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
       ],
     );
+  }
+
+  void _openHabits(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => const TrackScreen('habits', child: HabitsScreen()),
+    ),
+  );
+
+  /// One offer at a time, and it goes away for three days if refused.
+  List<Widget> _setup(BuildContext context) {
+    final store = Store.instance;
+    if (clock().millisecondsSinceEpoch < store.setupHiddenUntil) return [];
+    final (title, under) = !store.hasPlace
+        ? ('عرّفنا البيت والمسجد', 'ونفكرك بالدعاء وانت خارج، وبالصلاة.')
+        : store.sleepAt == null
+        ? ('بتنام امتى؟', 'وكل ليلة حاجة خفيفة بفضلها.')
+        : store.workAt == null
+        ? ('بتبدأ شغلك امتى؟', 'ونفكرك تجدد نيتك.')
+        : ('', '');
+    if (title.isEmpty) return [];
+    return [
+      const SizedBox(height: 10),
+      SoftCard(
+        onTap: () => _openHabits(context),
+        padding: const EdgeInsets.fromLTRB(8, 12, 16, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            ),
+            Text(
+              under,
+              style: TextStyle(fontSize: 13, color: context.colors.muted),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => store.setupHiddenUntil = clock()
+                      .add(const Duration(days: 3))
+                      .millisecondsSinceEpoch,
+                  child: const Text('مش دلوقتي'),
+                ),
+                TextButton(
+                  onPressed: () => _openHabits(context),
+                  child: const Text('يلا'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ];
   }
 
   Widget _situations(BuildContext context) {

@@ -1,0 +1,280 @@
+import 'dart:convert';
+
+import 'package:adhan/adhan.dart';
+
+import 'niyyat.dart';
+import 'platform.dart';
+import 'store.dart';
+
+/// A saved home or mosque. Kept on the phone only.
+class Place {
+  const Place(this.id, this.type, this.name, this.lat, this.lng);
+
+  factory Place.fromJson(Map<String, dynamic> j) => Place(
+    j['id'] as String,
+    j['type'] as String,
+    j['name'] as String,
+    (j['lat'] as num).toDouble(),
+    (j['lng'] as num).toDouble(),
+  );
+
+  final String id, type, name;
+  final double lat, lng;
+
+  Map<String, Object> toJson() => {
+    'id': id,
+    'type': type,
+    'name': name,
+    'lat': lat,
+    'lng': lng,
+  };
+}
+
+/// Something to say, with its source inside the words.
+typedef Say = (String, String);
+
+const placeMessages = <String, Say>{
+  'leaveHome': (
+    'وانت خارج',
+    '«بسم الله، توكلت على الله، لا حول ولا قوة إلا بالله». يقال لك: هُديت وكُفيت ووُقيت. (أبو داود 5095)',
+  ),
+  'leaveToPray': (
+    'رايح تصلي؟',
+    '«من تطهر في بيته ثم مشى إلى بيت من بيوت الله… كانت خطوتاه إحداهما تحط خطيئة، والأخرى ترفع درجة». (مسلم 666)',
+  ),
+  'enterHome': (
+    'حمد الله على السلامة',
+    'اذكر الله وانت داخل، فالشيطان يقول: «لا مبيت لكم». (مسلم 2018)',
+  ),
+  'enterMosque': ('دخلت المسجد', '«اللهم افتح لي أبواب رحمتك». (مسلم 713)'),
+  'enterMosqueBetween': (
+    'دخلت المسجد',
+    '«اللهم افتح لي أبواب رحمتك». وادعي لحد الإقامة: «لا يُرد الدعاء بين الأذان والإقامة». (أبو داود 521)',
+  ),
+  'leaveMosque': (
+    'وانت خارج من المسجد',
+    '«اللهم إني أسألك من فضلك». (مسلم 713)',
+  ),
+};
+
+const _goToPray = [
+  '«من غدا إلى المسجد أو راح، أعد الله له نزله من الجنة كلما غدا أو راح». (البخاري 662)',
+  'انزل بدري: «ولو يعلمون ما في التهجير لاستبقوا إليه». (البخاري 615)',
+  'كل خطوة للمسجد يا تحط خطيئة يا ترفع درجة. (مسلم 666)',
+];
+const _prayOnTime =
+    '«أي العمل أحب إلى الله؟ قال: الصلاة على وقتها». (البخاري 527)';
+const _askNow =
+    'ادعي دلوقتي: «لا يُرد الدعاء بين الأذان والإقامة». (أبو داود 521)';
+const _friday =
+    'النهارده الجمعة: اغتسل وروح بدري، الملائكة بتكتب الأول فالأول. (البخاري 881)';
+
+const sleepSays = <Say>[
+  ('قبل ما تنام', 'اتوضى ونام على جنبك اليمين. (البخاري 6311)'),
+  (
+    'قبل ما تنام',
+    'اقرا آية الكرسي: لا يزال عليك من الله حافظ لحد الصبح. (البخاري 3275)',
+  ),
+  (
+    'قبل ما تنام',
+    'آخر آيتين من البقرة: من قرأهما في ليلة كفتاه. (البخاري 5009)',
+  ),
+  ('قبل ما تنام', 'المعوذات: انفث في كفيك وامسح بيهم جسمك. (البخاري 5017)'),
+  (
+    'انوي قبل ما تنام',
+    'انوي تقوم تصلي، ولو النوم غلبك يتكتب لك ما نويت ونومك صدقة. (النسائي 1787)',
+  ),
+  (
+    'نام على ذكر وطهارة',
+    'من بات طاهرًا على ذكر، فاستيقظ بالليل وسأل الله خيرًا أعطاه إياه. (أبو داود 5042)',
+  ),
+];
+
+const dailySays = <Say>[
+  ('صدقة خفيفة', '«اتقوا النار ولو بشق تمرة». (البخاري 1417)'),
+  ('كلمة لقريبك', 'من أحب أن يُبسط له في رزقه، فليصل رحمه. (البخاري 5985)'),
+  (
+    'صفحة قرآن',
+    '«اقرؤوا القرآن، فإنه يأتي يوم القيامة شفيعًا لأصحابه». (مسلم 804)',
+  ),
+  (
+    'دقيقتين تسبيح',
+    '«سبحان الله وبحمده» مائة مرة تحط الخطايا ولو كانت مثل زبد البحر. (البخاري 6405)',
+  ),
+];
+
+const _ramadanSay = (
+  'فطّر صائم',
+  '«من فطر صائمًا كان له مثل أجره». (الترمذي 807)',
+);
+
+/// Ramadan 1448 and 1449, from the astronomical calendar.
+bool isRamadan(DateTime d) =>
+    _within(d, DateTime(2027, 2, 8), DateTime(2027, 3, 9)) ||
+    _within(d, DateTime(2028, 1, 28), DateTime(2028, 2, 26));
+bool _within(DateTime d, DateTime a, DateTime b) =>
+    !d.isBefore(a) && d.isBefore(b.add(const Duration(days: 1)));
+
+/// Minutes from the adhan to the iqama, roughly as in Egypt.
+const iqamaAfter = [20, 15, 15, 8, 15];
+const _prayerNames = ['الفجر', 'الظهر', 'العصر', 'المغرب', 'العشاء'];
+
+/// A lesson the person added: weekly, reminded an hour before.
+class Lesson {
+  const Lesson(this.name, this.weekday, this.minute);
+
+  factory Lesson.parse(String raw) {
+    final j = json.decode(raw) as Map<String, dynamic>;
+    return Lesson(j['name'] as String, j['day'] as int, j['minute'] as int);
+  }
+
+  final String name;
+  final int weekday, minute;
+
+  String encode() =>
+      json.encode({'name': name, 'day': weekday, 'minute': minute});
+}
+
+/// Everything to be said over the coming weeks, oldest first. Pure, so it can
+/// be tested; [at] is where prayer times are worked out for.
+List<Map<String, Object>> buildEvents(
+  Store store,
+  Place? at, {
+  required DateTime now,
+  int days = 45,
+}) {
+  final out = <Map<String, Object>>[];
+  void add(DateTime t, Map<String, Object> event) {
+    // The last hour stays: a late alarm, and "is it prayer time?", need it.
+    if (t.isAfter(now.subtract(const Duration(hours: 1)))) {
+      out.add({'t': t.millisecondsSinceEpoch, ...event});
+    }
+  }
+
+  final woman = store.gender == 'f';
+  for (var i = -1; i < days; i++) {
+    final day = DateTime(now.year, now.month, now.day + i);
+    final n =
+        DateTime.utc(day.year, day.month, day.day).millisecondsSinceEpoch ~/
+        Duration.millisecondsPerDay;
+    DateTime clockAt(int minute) =>
+        DateTime(day.year, day.month, day.day, minute ~/ 60, minute % 60);
+
+    if (at != null && store.nudge('adhan')) {
+      final times = PrayerTimes(
+        Coordinates(at.lat, at.lng),
+        DateComponents.from(day),
+        CalculationMethod.egyptian.getParameters()..madhab = Madhab.shafi,
+      );
+      final five = [
+        times.fajr,
+        times.dhuhr,
+        times.asr,
+        times.maghrib,
+        times.isha,
+      ];
+      for (var p = 0; p < 5; p++) {
+        final adhan = five[p].toLocal();
+        final friday = p == 1 && day.weekday == DateTime.friday;
+        add(adhan.add(const Duration(minutes: 2)), {
+          'kind': 'adhan',
+          'until': adhan
+              .add(Duration(minutes: iqamaAfter[p]))
+              .millisecondsSinceEpoch,
+          'title': 'أذّن ${_prayerNames[p]}',
+          'body': woman
+              ? _prayOnTime
+              : friday
+              ? _friday
+              : _goToPray[(n + p) % _goToPray.length],
+          'away': _askNow,
+        });
+      }
+    }
+    final sleep = store.sleepAt;
+    if (sleep != null) {
+      final (title, body) = sleepSays[n % sleepSays.length];
+      // Twenty minutes before; an hour after midnight belongs to this night.
+      final t = clockAt(sleep).add(Duration(days: sleep < 12 * 60 ? 1 : 0));
+      add(t.subtract(const Duration(minutes: 20)), {
+        'kind': 'sleep',
+        'title': title,
+        'body': body,
+      });
+    }
+    final work = store.workAt;
+    if (work != null && store.workDays.contains(day.weekday)) {
+      final own = niyyaOfJob(store.job);
+      final niyya = own != null && n.isEven
+          ? own
+          : generalNiyyat[(n ~/ 2) % generalNiyyat.length];
+      add(clockAt(work), {
+        'kind': 'work',
+        'title': 'جدد نيتك',
+        'body': '${niyya.text}. «${niyya.hadith}» (${niyya.reference})',
+      });
+    }
+    if (store.nudge('daily')) {
+      final (title, body) = isRamadan(day) && n.isEven
+          ? _ramadanSay
+          : dailySays[n % dailySays.length];
+      add(clockAt(17 * 60 + 10), {
+        'kind': 'daily',
+        'title': title,
+        'body': body,
+      });
+    }
+    for (final raw in store.lessons) {
+      final lesson = Lesson.parse(raw);
+      if (lesson.weekday != day.weekday) continue;
+      add(clockAt(lesson.minute).subtract(const Duration(hours: 1)), {
+        'kind': 'lesson',
+        'title': 'درسك بعد ساعة: ${lesson.name}',
+        'body':
+            '«من سلك طريقًا يلتمس فيه علمًا سهّل الله له به طريقًا إلى الجنة». (مسلم 2699)',
+      });
+    }
+  }
+  out.sort((a, b) => (a['t'] as int).compareTo(b['t'] as int));
+  return out;
+}
+
+class Nudges {
+  /// Whether anything that sends a notification has been turned on. Nothing is
+  /// sent to someone who never asked.
+  static bool enabled(Store store, List<Place> places) =>
+      places.isNotEmpty ||
+      store.sleepAt != null ||
+      store.workAt != null ||
+      store.lessons.isNotEmpty;
+
+  static Future<List<Place>> places() async => [
+    for (final j in json.decode(await Native.places()) as List)
+      Place.fromJson(j as Map<String, dynamic>),
+  ];
+
+  static Future<void> savePlaces(List<Place> list, {String? inside}) =>
+      Native.setPlaces(
+        json.encode([for (final p in list) p.toJson()]),
+        inside: inside,
+      );
+
+  /// Rebuilds the plan and hands it to Android.
+  static Future<void> sync() async {
+    final store = Store.instance;
+    final all = await places();
+    final at =
+        all.where((p) => p.type == 'home').firstOrNull ?? all.firstOrNull;
+    final on = enabled(store, all);
+    await Native.setNudges(
+      json.encode({
+        'events': on ? buildEvents(store, at, now: clock()) : const [],
+        'places': {
+          if (on && store.nudge('places'))
+            for (final e in placeMessages.entries)
+              e.key: {'title': e.value.$1, 'body': e.value.$2},
+        },
+      }),
+    );
+  }
+}

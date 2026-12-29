@@ -40,6 +40,7 @@ class Native {
   static Future<void> signOut() => _call('signOut');
 
   static Future<String?> filesDir() => _call<String>('filesDir');
+
   /// A random id shared by our apps on this phone (FamilyId.kt).
   static Future<String> phoneId() async => await _call<String>('phoneId') ?? '';
   static Future<String> device() async => await _call<String>('device') ?? '';
@@ -67,6 +68,21 @@ class Native {
         'category': category,
       }) ??
       false;
+
+  /// Which location permissions are granted: `fine` and `background`.
+  static Future<Map<dynamic, dynamic>?> locationState() =>
+      _call<Map<dynamic, dynamic>>('locationState');
+  static Future<Map<dynamic, dynamic>?> requestLocation({
+    required bool background,
+  }) => _call<Map<dynamic, dynamic>>('requestLocation', background);
+  static Future<Map<dynamic, dynamic>?> currentLocation() =>
+      _call<Map<dynamic, dynamic>>('currentLocation');
+
+  /// Saved places as JSON; they live on the Android side only.
+  static Future<String> places() async => await _call<String>('places') ?? '[]';
+  static Future<void> setPlaces(String places, {String? inside}) =>
+      _call('setPlaces', {'places': places, 'inside': inside});
+  static Future<void> setNudges(String plan) => _call('setNudges', plan);
 
   static Future<bool> canInstall() async =>
       await _call<bool>('canInstall') ?? true;

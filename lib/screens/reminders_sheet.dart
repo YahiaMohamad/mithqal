@@ -4,19 +4,15 @@ import '../services/insider.dart';
 import '../services/platform.dart';
 import '../services/store.dart';
 
-Future<void> showReminders(BuildContext context) => showModalBottomSheet<void>(
-  context: context,
-  builder: (_) => const _Reminders(),
-);
-
-class _Reminders extends StatefulWidget {
-  const _Reminders();
+/// The morning and evening openers, shown inside the habits screen.
+class DailyReminders extends StatefulWidget {
+  const DailyReminders({super.key});
 
   @override
-  State<_Reminders> createState() => _RemindersState();
+  State<DailyReminders> createState() => _RemindersState();
 }
 
-class _RemindersState extends State<_Reminders> {
+class _RemindersState extends State<DailyReminders> {
   bool _refused = false;
 
   Future<void> _save(String slot, bool on, int minute) async {
@@ -40,48 +36,40 @@ class _RemindersState extends State<_Reminders> {
   @override
   Widget build(BuildContext context) {
     final store = Store.instance;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'التذكير',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-            ),
-            for (final (slot, label) in const [
-              ('morning', 'الصبح'),
-              ('evening', 'بالليل'),
-            ])
-              SwitchListTile(
-                title: Text(label),
-                subtitle: InkWell(
-                  onTap: () async {
-                    final m = store.reminderMinute(slot);
-                    final t = await showTimePicker(
-                      context: context,
-                      initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
-                    );
-                    if (t != null) {
-                      await _save(slot, true, t.hour * 60 + t.minute);
-                    }
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Text(
-                      '${TimeOfDay(hour: store.reminderMinute(slot) ~/ 60, minute: store.reminderMinute(slot) % 60).format(context)} · غيّر الوقت',
-                    ),
-                  ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (slot, label) in const [
+          ('morning', 'الصبح'),
+          ('evening', 'بالليل'),
+        ])
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(label),
+            subtitle: InkWell(
+              onTap: () async {
+                final m = store.reminderMinute(slot);
+                final t = await showTimePicker(
+                  context: context,
+                  initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
+                );
+                if (t != null) {
+                  await _save(slot, true, t.hour * 60 + t.minute);
+                }
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(
+                  '${TimeOfDay(hour: store.reminderMinute(slot) ~/ 60, minute: store.reminderMinute(slot) % 60).format(context)} · غيّر الوقت',
                 ),
-                value: store.reminderOn(slot),
-                onChanged: (on) => _save(slot, on, store.reminderMinute(slot)),
               ),
-            if (_refused)
-              const Text('الإشعارات مقفولة. افتحها من إعدادات الموبايل.'),
-          ],
-        ),
-      ),
+            ),
+            value: store.reminderOn(slot),
+            onChanged: (on) => _save(slot, on, store.reminderMinute(slot)),
+          ),
+        if (_refused)
+          const Text('الإشعارات مقفولة. افتحها من إعدادات الموبايل.'),
+      ],
     );
   }
 }
