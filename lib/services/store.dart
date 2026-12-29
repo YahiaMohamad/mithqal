@@ -85,6 +85,15 @@ class Store {
   }
 
   /// `m` or `f`; null until picked.
+  bool get married => _p.getBool('married') ?? false;
+  set married(bool v) => _setBool('married', v);
+  bool get hasKids => _p.getBool('hasKids') ?? false;
+  set hasKids(bool v) => _setBool('hasKids', v);
+
+  /// Null until asked: whether to show the lightly weak narrations.
+  bool? get showWeak => _p.getBool('showWeak');
+  set showWeak(bool? v) => v == null ? null : _setBool('showWeak', v);
+
   String? get gender => _p.getString('gender');
   set gender(String? v) => _setString('gender', v);
 
@@ -122,6 +131,11 @@ class Store {
   int get setupHiddenUntil => _p.getInt('setupHidden') ?? 0;
   set setupHiddenUntil(int v) {
     _p.setInt('setupHidden', v);
+    revision.value++;
+  }
+
+  void _setBool(String k, bool v) {
+    _p.setBool(k, v);
     revision.value++;
   }
 

@@ -310,6 +310,10 @@ class _HabitsScreenState extends State<HabitsScreen>
                 ],
               ),
             ]),
+            if (_store.showWeak case final weak?)
+              _card('المرويّات الضعيفة', 'ضعفها خفيف، وبتتعلّم بكلمة «رُوي».', [
+                _switch('اعرضها لي', weak, (on) => _store.showWeak = on),
+              ]),
             _card('النوم', 'كل ليلة حاجة واحدة بفضلها، قبل نومك بتلت ساعة.', [
               _switch('فكرني قبل النوم', _store.sleepAt != null, _setSleep),
               if (_store.sleepAt case final t?)

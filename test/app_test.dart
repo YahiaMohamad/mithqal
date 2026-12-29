@@ -156,6 +156,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(Store.instance.job, 'teacher');
     await shot(tester, 'niyya');
+    Store.instance
+      ..married = true
+      ..hasKids = true
+      ..gender = 'f';
+    await tester.pumpAndSettle();
+    final ask = find.text('أيوه، وعلّمها لي');
+    await tester.scrollUntilVisible(
+      ask,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(ask);
+    await tester.pumpAndSettle();
+    await shot(tester, 'weak_ask');
+    await tester.tap(ask);
+    await tester.pumpAndSettle();
+    expect(Store.instance.showWeak, isTrue);
+    await tester.scrollUntilVisible(
+      find.text('أحسن أدبهم'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('رُوي'), findsWidgets);
+    await shot(tester, 'family');
+    Store.instance.gender = null;
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
