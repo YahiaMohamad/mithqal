@@ -77,6 +77,13 @@ class Store {
     revision.value++;
   }
 
+  /// Optional; null until picked.
+  String? get job => _p.getString('job');
+  set job(String? v) {
+    v == null ? _p.remove('job') : _p.setString('job', v);
+    revision.value++;
+  }
+
   bool get onboarded => _p.getBool('onboarded') ?? false;
   set onboarded(bool v) => _p.setBool('onboarded', v);
 

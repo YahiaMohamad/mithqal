@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../services/forsa.dart';
 import '../services/insider.dart';
+import '../services/niyyat.dart';
 import '../services/store.dart';
 import '../services/updater.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
 import 'forsa_screen.dart';
+import 'niyyat_screen.dart';
 import 'prayer_screen.dart';
 import 'publisher_screen.dart';
 import 'reminders_sheet.dart';
@@ -178,6 +180,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ),
                 onPressed: () => markDone(top),
                 child: Text(done.contains(top.id) ? 'اتحسبت ✓' : 'عملتها'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        SoftCard(
+          color: c.soft,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const TrackScreen('niyya', child: NiyyatScreen()),
+            ),
+          ),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'جدد نيتك في الشغل',
+                style: TextStyle(fontSize: 13, color: c.muted),
+              ),
+              Text(
+                todayNiyya(store.job).text,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ),

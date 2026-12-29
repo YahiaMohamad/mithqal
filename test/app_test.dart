@@ -7,6 +7,7 @@ import 'package:mithqal/main.dart';
 import 'package:mithqal/screens/home_screen.dart';
 import 'package:mithqal/screens/prayer_screen.dart';
 import 'package:mithqal/services/forsa.dart';
+import 'package:mithqal/services/niyyat.dart';
 import 'package:mithqal/services/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -73,6 +74,17 @@ void main() {
     expect(Store.instance.monthAtoms, 5);
   });
 
+  test('a picked job takes every other day', () {
+    final seen = <String>{};
+    for (var d = 1; d <= 10; d++) {
+      clock = () => DateTime(2027, 1, d, 12);
+      seen.add(todayNiyya('teacher').text);
+      expect(generalNiyyat, contains(todayNiyya(null)));
+    }
+    expect(seen, contains(niyyaOfJob('teacher')!.text));
+    expect(seen.length, greaterThan(3));
+  });
+
   test('search ignores harakat', () {
     expect(plain('الأَعْمَالُ'), 'الاعمال');
   });
@@ -97,6 +109,17 @@ void main() {
     await tester.tap(find.text('عملتها').first);
     await tester.pumpAndSettle();
     expect(Store.instance.doneToday, isNotEmpty);
+
+    await tester.ensureVisible(find.text('جدد نيتك في الشغل'));
+    await tester.tap(find.text('جدد نيتك في الشغل'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('تدريس'), 300);
+    await tester.tap(find.text('تدريس'));
+    await tester.pumpAndSettle();
+    expect(Store.instance.job, 'teacher');
+    await shot(tester, 'niyya');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
 
     for (final (tab, name) in const [
       ('داخل على إيه؟', 'situations'),
