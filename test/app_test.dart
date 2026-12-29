@@ -90,6 +90,18 @@ void main() {
     expect(mine, contains(todayNiyya(mine, own)!.text));
   });
 
+  test('what the person said about themselves shapes the intentions', () {
+    List<String> texts(List<Niyya> l) => [for (final n in l) n.text];
+    expect(texts(workNiyyat()), texts(generalNiyyat));
+    final orphan = texts(workNiyyat(father: false, mother: true, minor: true));
+    expect(orphan, containsAll(['أبرّ أمي', 'أدعي لأبويا وأتصدق عنه']));
+    expect(orphan, isNot(contains('أكفي ولادي')));
+    expect(
+      texts(workNiyyat(father: false, mother: false)),
+      contains('أدعي لأبويا وأمي وأتصدق عنهم'),
+    );
+  });
+
   test('the Asr sunnah waits for the adhan', () {
     final asr = DateTime(2026, 12, 29, 14, 45);
     List<String> at(int h, int m) =>
@@ -157,6 +169,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('فرصتك دلوقتي'), findsOneWidget);
     await shot(tester, 'now');
+    await tester.ensureVisible(find.text('يلا'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('يلا'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('أخ'));
+    await shot(tester, 'about');
+    await tester.scrollUntilVisible(find.text('تمام'), 200);
+    await tester.ensureVisible(find.text('تمام'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تمام'));
+    await tester.pumpAndSettle();
+    expect(Store.instance.aboutDone, isTrue);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('عملتها').first);
     await tester.pumpAndSettle();
     expect(Store.instance.doneToday, isNotEmpty);

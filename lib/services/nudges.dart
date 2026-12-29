@@ -165,7 +165,8 @@ List<Map<String, Object>> buildEvents(
     }
   }
 
-  final woman = store.gender == 'f';
+  // The mosque is said only to someone who told us he is a man.
+  final man = store.gender == 'm';
   for (var i = -1; i < days; i++) {
     final day = DateTime(now.year, now.month, now.day + i);
     final n =
@@ -196,7 +197,7 @@ List<Map<String, Object>> buildEvents(
               .add(Duration(minutes: iqamaAfter[p]))
               .millisecondsSinceEpoch,
           'title': 'أذّن ${_prayerNames[p]}',
-          'body': woman
+          'body': !man
               ? _prayOnTime
               : friday
               ? _friday
@@ -218,7 +219,12 @@ List<Map<String, Object>> buildEvents(
     }
     final work = store.workAt;
     if (work != null && store.workDays.contains(day.weekday)) {
-      final niyya = todayNiyya(store.myNiyyat, store.ownNiyyat, day: n);
+      final niyya = todayNiyya(
+        store.myNiyyat,
+        store.ownNiyyat,
+        day: n,
+        work: store.readyWorkNiyyat,
+      );
       add(clockAt(work), {
         'kind': 'work',
         'title': niyya == null ? 'نيتك إيه النهارده؟' : 'جدد نيتك',

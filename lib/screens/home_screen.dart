@@ -10,6 +10,7 @@ import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
 import 'forsa_screen.dart';
 import 'habits_screen.dart';
+import 'about_screen.dart';
 import 'niyyat_screen.dart';
 import 'prayer_screen.dart';
 import 'publisher_screen.dart';
@@ -106,7 +107,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final done = store.doneToday;
     final (fajr, asr) = fajrAndAsr(clock(), store.prayerAt);
     final picks = pickNow(widget.all, clock(), done, fajr: fajr, asr: asr);
-    final niyya = todayNiyya(store.myNiyyat, store.ownNiyyat);
+    final niyya = todayNiyya(
+      store.myNiyyat,
+      store.ownNiyyat,
+      work: store.readyWorkNiyyat,
+    );
     final top = picks.first;
     final habits = [
       for (final id in store.habits) ...widget.all.where((f) => f.id == id),
@@ -264,7 +269,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<Widget> _setup(BuildContext context) {
     final store = Store.instance;
     if (clock().millisecondsSinceEpoch < store.setupHiddenUntil) return [];
-    final (title, under) = !store.hasPlace
+    final about = !store.aboutDone;
+    void open() => about
+        ? Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen()))
+        : _openHabits(context);
+    final (title, under) = about
+        ? ('عرّفنا عليك، لو تحب', 'عشان مانقولكش كلام مش بتاعك.')
+        : !store.hasPlace
         ? ('عرّفنا البيت والمسجد', 'ونفكرك بالدعاء وانت خارج، وبالصلاة.')
         : store.sleepAt == null
         ? ('بتنام امتى؟', 'وكل ليلة حاجة خفيفة بفضلها.')
@@ -275,7 +288,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return [
       const SizedBox(height: 10),
       SoftCard(
-        onTap: () => _openHabits(context),
+        onTap: open,
         padding: const EdgeInsets.fromLTRB(8, 12, 16, 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -297,10 +310,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       .millisecondsSinceEpoch,
                   child: const Text('مش دلوقتي'),
                 ),
-                TextButton(
-                  onPressed: () => _openHabits(context),
-                  child: const Text('يلا'),
-                ),
+                TextButton(onPressed: open, child: const Text('يلا')),
               ],
             ),
           ],
@@ -398,6 +408,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       store.myNiyyat,
       store.ownNiyyat,
       occasion: occasion,
+      work: store.readyWorkNiyyat,
     );
     return [
       SoftCard(

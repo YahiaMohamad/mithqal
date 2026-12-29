@@ -5,6 +5,7 @@ import '../services/niyyat.dart';
 import '../services/store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
+import 'about_screen.dart';
 
 /// Intentions: work first (general, then an optional job), then the family.
 class NiyyatScreen extends StatelessWidget {
@@ -43,7 +44,13 @@ class NiyyatScreen extends StatelessWidget {
                 icon: const Icon(Icons.add),
                 label: const Text('اكتب نية بتاعتك'),
               ),
-              const SizedBox(height: 16),
+              TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
+                ),
+                child: const Text('عرّفنا عليك (لو تحب)'),
+              ),
+              const SizedBox(height: 8),
               _title('في الشغل'),
               Text(
                 'دوس على اللي في نيتك، واحدة أو أكتر، وهنفكرك بيها.',
@@ -52,7 +59,8 @@ class NiyyatScreen extends StatelessWidget {
               const SizedBox(height: 8),
               ..._mine(context, 'work'),
               if (own != null) _card(context, own, pick: true),
-              for (final n in generalNiyyat) _card(context, n, pick: true),
+              for (final n in store.readyWorkNiyyat)
+                _card(context, n, pick: true),
               const SizedBox(height: 12),
               const Text(
                 'شغال إيه؟ (لو حابب)',

@@ -297,6 +297,45 @@ class OwnNiyya {
   String encode() => json.encode({'text': text, 'for': occasion});
 }
 
+const _birr = 'أبرّ أبويا وأمي';
+
+/// The ready work intentions that can fit this person. Only what they told us
+/// removes or rewrites one; an unanswered question assumes nothing.
+/// [father] and [mother] are true while alive, false after death.
+List<Niyya> workNiyyat({
+  bool? married,
+  bool? hasKids,
+  bool minor = false,
+  bool? father,
+  bool? mother,
+}) {
+  final dead = [if (father == false) 'أبويا', if (mother == false) 'أمي'];
+  final living = father == false ? 'أبرّ أمي' : 'أبرّ أبويا';
+  return [
+    for (final n in generalNiyyat)
+      if (n.text == _birr) ...[
+        if (dead.isEmpty)
+          n
+        else if (dead.length == 1)
+          Niyya(living, n.hadith, n.reference),
+        if (dead.isNotEmpty)
+          Niyya(
+            'أدعي ل${dead.join(' و')} وأتصدق عن${dead.length == 2
+                ? 'هم'
+                : mother == false
+                ? 'ها'
+                : 'ه'}',
+            'إِذَا مَاتَ الإِنْسَانُ انْقَطَعَ عَنْهُ عَمَلُهُ إِلاَّ مِنْ ثَلاَثَةٍ: إِلاَّ مِنْ صَدَقَةٍ جَارِيَةٍ، أَوْ عِلْمٍ يُنْتَفَعُ بِهِ، أَوْ وَلَدٍ صَالِحٍ يَدْعُو لَهُ',
+            'مسلم 1631',
+          ),
+      ] else if (!((n.text == 'أكفي ولادي' && (minor || hasKids == false)) ||
+          (n.text.startsWith('أجهّز نفسي للجواز') &&
+              (minor || married == true)) ||
+          (n.text.startsWith('أصرف على أهل بيتي') && minor)))
+        n,
+  ];
+}
+
 /// One of the intentions the person picked or wrote for [occasion], a
 /// different one each day. Null until they do: we never put one in their mouth.
 /// [own] is the stored form of [OwnNiyya].
@@ -305,10 +344,11 @@ Niyya? todayNiyya(
   List<String> own, {
   String occasion = 'work',
   int? day,
+  List<Niyya>? work,
 }) {
   final ready = occasion == 'out'
       ? outNiyyat
-      : [...generalNiyyat, for (final (_, _, n) in jobNiyyat) n];
+      : [...work ?? generalNiyyat, for (final (_, _, n) in jobNiyyat) n];
   final mine = [
     for (final o in own.map(OwnNiyya.parse))
       if (o.occasion == occasion) Niyya(o.text, '', ''),

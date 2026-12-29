@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'niyyat.dart';
+
 /// Overridable so tests can pin the time.
 DateTime Function() clock = DateTime.now;
 
@@ -99,6 +101,32 @@ class Store {
     _p.setStringList('myNiyyat', v);
     revision.value++;
   }
+
+  /// «عرّفنا عليك»: all optional, null until answered, and never sent anywhere.
+  /// [age] is `u18`, `18-30` or `30+`; a parent is true while alive.
+  String? get age => _p.getString('age');
+  set age(String? v) => _setString('age', v);
+  bool? get marriedAnswer => _p.getBool('married');
+  bool? get kidsAnswer => _p.getBool('hasKids');
+  bool? get father => _p.getBool('father');
+  bool? get mother => _p.getBool('mother');
+
+  /// Sets or clears `married`, `hasKids`, `father` or `mother`.
+  void answer(String key, bool? v) {
+    v == null ? _p.remove(key) : _p.setBool(key, v);
+    revision.value++;
+  }
+
+  bool get aboutDone => _p.getBool('aboutDone') ?? false;
+  set aboutDone(bool v) => _setBool('aboutDone', v);
+
+  List<Niyya> get readyWorkNiyyat => workNiyyat(
+    married: marriedAnswer,
+    hasKids: kidsAnswer,
+    minor: age == 'u18',
+    father: father,
+    mother: mother,
+  );
 
   /// Intentions the person wrote, as JSON strings.
   List<String> get ownNiyyat => _p.getStringList('ownNiyyat') ?? const [];
