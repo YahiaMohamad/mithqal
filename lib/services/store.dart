@@ -162,6 +162,10 @@ class Store {
   bool get signInAsked => _p.getBool('signInAsked') ?? false;
   set signInAsked(bool v) => _p.setBool('signInAsked', v);
 
+  String? get versions => _p.getString('versions');
+  set versions(String? v) =>
+      v == null ? _p.remove('versions') : _p.setString('versions', v);
+
   String? get catalog => _p.getString('catalog');
   set catalog(String? v) =>
       v == null ? _p.remove('catalog') : _p.setString('catalog', v);

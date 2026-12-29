@@ -110,6 +110,12 @@ class CatalogRepo {
     return parsed;
   }
 
+  /// A small text file from the shared repository, null when offline.
+  static Future<String?> text(String path) async {
+    final bytes = await _get(path);
+    return bytes == null ? null : utf8.decode(bytes, allowMalformed: true);
+  }
+
   static File? cached(String path) {
     final f = File('${_cache.path}/$path');
     return f.existsSync() ? f : null;

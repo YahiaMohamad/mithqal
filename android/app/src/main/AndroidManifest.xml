@@ -17,6 +17,7 @@
     <package android:name="com.salahpath.app.azkar"/>
     <package android:name="com.mashhood.app"/>
     <package android:name="com.tathbeet.app"/>
+    <package android:name="com.mithqal.app"/>
   </queries>
   <application
       android:label="@string/app_name"

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'family.dart';
 import 'insider.dart';
 import 'platform.dart';
 import 'store.dart';
@@ -168,6 +169,12 @@ class Updater extends ChangeNotifier {
     if (call.method == 'downloadProgress') {
       progress = (call.arguments as num).toDouble();
       notifyListeners();
+    } else if (call.method == 'familyProgress') {
+      final args = call.arguments as Map;
+      FamilyInstaller.instance.onProgress(
+        args['id'] as String,
+        (args['progress'] as num).toDouble(),
+      );
     } else {
       await onOtherCall?.call(call);
     }

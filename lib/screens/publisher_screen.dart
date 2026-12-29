@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/account.dart';
 import '../services/catalog.dart';
+import '../services/family.dart';
 import '../services/insider.dart';
 import '../services/platform.dart';
 import '../theme/app_theme.dart';
@@ -20,20 +21,25 @@ class PublisherScreen extends StatefulWidget {
 class _PublisherScreenState extends State<PublisherScreen>
     with WidgetsBindingObserver {
   Catalog? _catalog;
-  Set<String> _installed = {};
+  Map<String, int> _installed = {};
+  Map<String, FamilyRelease> _latest = {};
+  final _installer = FamilyInstaller.instance;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     Account.instance.addListener(_refresh);
+    _installer.addListener(_refresh);
     _load();
+    _loadVersions();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     Account.instance.removeListener(_refresh);
+    _installer.removeListener(_refresh);
     super.dispose();
   }
 
@@ -44,7 +50,17 @@ class _PublisherScreenState extends State<PublisherScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // An app may have been installed while we were away.
-    if (state == AppLifecycleState.resumed) _checkInstalled();
+    if (state == AppLifecycleState.resumed) {
+      _checkInstalled();
+      _loadVersions();
+    }
+  }
+
+  Future<void> _loadVersions() async {
+    final saved = await FamilyRelease.local();
+    if (mounted) setState(() => _latest = saved);
+    final fresh = await FamilyRelease.refresh();
+    if (fresh != null && mounted) setState(() => _latest = fresh);
   }
 
   Future<void> _load() async {
@@ -59,9 +75,10 @@ class _PublisherScreenState extends State<PublisherScreen>
   }
 
   Future<void> _checkInstalled() async {
-    final found = <String>{};
+    final found = <String, int>{};
     for (final app in _catalog?.apps ?? const <FamilyApp>[]) {
-      if (await Native.installed(app.id)) found.add(app.id);
+      final version = await Native.appVersion(app.id);
+      if (version != null) found[app.id] = version;
     }
     if (mounted) setState(() => _installed = found);
   }
@@ -171,7 +188,6 @@ class _PublisherScreenState extends State<PublisherScreen>
   );
 
   Widget _card(AppColors c, FamilyApp app) {
-    final installed = _installed.contains(app.id);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: SoftCard(
@@ -225,19 +241,62 @@ class _PublisherScreenState extends State<PublisherScreen>
                 ),
               ),
             const SizedBox(height: 10),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(46),
-              ),
-              onPressed: () {
-                Insider.instance.count('family_tap');
-                Native.openApp(app.id, app.apk);
-              },
-              child: Text(installed ? 'افتح' : 'نزّل'),
-            ),
+            ..._action(c, app),
           ],
         ),
       ),
     );
+  }
+
+  /// «نزّل», «حدّث» or «افتح», with the download on the card itself.
+  List<Widget> _action(AppColors c, FamilyApp app) {
+    final latest = _latest[app.id];
+    final action = cardAction(_installed[app.id], latest);
+    final progress = _installer.progress(app.id);
+    final style = FilledButton.styleFrom(
+      minimumSize: const Size.fromHeight(46),
+    );
+    if (progress != null) {
+      return [
+        LinearProgressIndicator(value: progress),
+        const SizedBox(height: 8),
+        FilledButton(
+          style: style,
+          onPressed: null,
+          child: Text('بينزّل… ${(progress * 100).floor()}٪'),
+        ),
+      ];
+    }
+    return [
+      if (_installer.failed(app.id))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(
+            'التنزيل ماكملش. جرّب تاني',
+            style: TextStyle(fontSize: 13, color: c.error),
+          ),
+        ),
+      FilledButton(
+        style: style,
+        onPressed: () {
+          Insider.instance.count('family_tap');
+          if (action != CardAction.open && latest != null) {
+            _installer.start(app.id, latest);
+          } else {
+            Native.openApp(app.id, app.apk);
+          }
+        },
+        child: Text(switch (action) {
+          CardAction.download => 'نزّل',
+          CardAction.update => 'حدّث',
+          CardAction.open => 'افتح',
+        }),
+      ),
+      if (action == CardAction.update)
+        TextButton(
+          onPressed: () => Native.openApp(app.id, app.apk),
+          child: const Text('افتح'),
+        ),
+    ];
   }
 }

@@ -22,8 +22,9 @@ class Native {
   static Future<void> openApp(String package, String url) =>
       _call('openApp', {'package': package, 'url': url});
 
-  static Future<bool> installed(String package) async =>
-      await _call<bool>('installed', package) ?? false;
+  /// The installed version of one of our apps, or null if it is not there.
+  static Future<int?> appVersion(String package) =>
+      _call<int>('appVersion', package);
 
   static Future<Map<dynamic, dynamic>?> account() =>
       _call<Map<dynamic, dynamic>>('account');
@@ -95,10 +96,15 @@ class Native {
 
   /// Downloads and verifies a release. Throws PlatformException with code
   /// `space`, `hash` or `network`.
-  static Future<String> download(String url, String sha256, int size) async =>
-      (await channel.invokeMethod<String>('download', {
-        'url': url,
-        'sha256': sha256,
-        'size': size,
-      }))!;
+  static Future<String> download(
+    String url,
+    String sha256,
+    int size, {
+    String? package,
+  }) async => (await channel.invokeMethod<String>('download', {
+    'url': url,
+    'sha256': sha256,
+    'size': size,
+    'package': package,
+  }))!;
 }
