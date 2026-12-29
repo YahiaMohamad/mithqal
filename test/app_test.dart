@@ -122,6 +122,25 @@ void main() {
     }
   });
 
+  test('the last third, and the working hours', () {
+    final day = DateTime(2027, 1, 4);
+    final adhans = adhansOn(day, (30.04, 31.23));
+    final m = momentAt(
+      adhans[0].subtract(const Duration(hours: 1)),
+      adhans,
+      iqamaAfter,
+    );
+    expect(m.titles.first, 'التلت الأخير من الليل');
+    final store = Store.instance
+      ..workAt = 9 * 60
+      ..workEnd = 21 * 60;
+    expect(atWork(store, DateTime(2027, 1, 4, 12)), isTrue);
+    expect(atWork(store, DateTime(2027, 1, 5, 0, 19)), isFalse);
+    store
+      ..workAt = null
+      ..workEnd = null;
+  });
+
   test('the Asr sunnah waits for the adhan', () {
     final asr = DateTime(2026, 12, 29, 14, 45);
     List<String> at(int h, int m) =>
@@ -152,6 +171,17 @@ void main() {
     expect(count('adhan'), 35);
     expect(count('work'), 6, reason: 'not on Friday');
     expect(count('lesson'), 1);
+    store.prayerAt = (30.04, 31.23);
+    store.lessons = [const Lesson('تفسير', 6, 0, null, 'maghrib').encode()];
+    final after = buildEvents(
+      store,
+      home,
+      now: now,
+      days: 7,
+    ).singleWhere((e) => e['kind'] == 'lesson');
+    final sat = DateTime(2027, 1, 2);
+    expect(after['t'], adhansOn(sat, (30.04, 31.23))[3].millisecondsSinceEpoch);
+    expect(after['title'], 'درسك بين المغرب والعشا: تفسير');
     expect(count('sleep'), 8, reason: 'the one half an hour ago stays');
     store.gender = 'f';
     final hers = buildEvents(store, home, now: now, days: 1);
@@ -195,12 +225,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('أخ'));
     await shot(tester, 'about');
-    await tester.scrollUntilVisible(find.text('تمام'), 200);
-    await tester.ensureVisible(find.text('تمام'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('تمام'));
     await tester.pumpAndSettle();
     expect(Store.instance.aboutDone, isTrue);
+    expect(Store.instance.gender, 'm');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
     await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
     await tester.pumpAndSettle();
     await tester.tap(find.text('عملتها').first);
@@ -221,10 +250,6 @@ void main() {
     await tester.tap(find.text('احفظها'));
     await tester.pumpAndSettle();
     expect(Store.instance.ownNiyyat, hasLength(1));
-    await tester.scrollUntilVisible(find.text('تدريس'), 300);
-    await tester.tap(find.text('تدريس'));
-    await tester.pumpAndSettle();
-    expect(Store.instance.job, 'teacher');
     await shot(tester, 'niyya');
     Store.instance
       ..married = true
@@ -255,23 +280,39 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
-      find.byTooltip('الإعدادات'),
+      find.byTooltip('بياناتي وإعداداتي'),
       -300,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.byTooltip('الإعدادات'));
+    await tester.tap(find.byTooltip('بياناتي وإعداداتي'));
     await tester.pumpAndSettle();
-    expect(find.text('البيت والمساجد'), findsOneWidget);
+    expect(find.text('أماكني'), findsOneWidget);
     await shot(tester, 'habits');
-    await tester.scrollUntilVisible(find.text('ضيف درس'), 300);
-    await tester.ensureVisible(find.text('ضيف درس'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('ضيف درس'));
-    await tester.pumpAndSettle();
+    final list = find.byType(Scrollable).first;
+    Future<void> open(Finder f) async {
+      await tester.scrollUntilVisible(f, 200, scrollable: list);
+      await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    await open(find.text('شغلي'));
+    await open(find.text('تدريس'));
+    expect(Store.instance.job, 'teacher');
+    await open(find.text('دروسي'));
+    await open(find.text('ضيف درس'));
     await tester.enterText(find.byType(TextField), 'تفسير');
+    await shot(tester, 'lesson');
     await tester.tap(find.text('ضيفه'));
     await tester.pumpAndSettle();
-    expect(Store.instance.lessons, hasLength(1));
+    expect(Lesson.parse(Store.instance.lessons.single).after, 'asr');
+    // Edited in place, not added again.
+    await open(find.text('تفسير'));
+    await tester.enterText(find.byType(TextField), 'فقه');
+    await tester.tap(find.text('احفظ'));
+    await tester.pumpAndSettle();
+    expect(Lesson.parse(Store.instance.lessons.single).name, 'فقه');
     await tester.scrollUntilVisible(find.text('بالليل'), 300);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();

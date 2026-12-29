@@ -165,6 +165,14 @@ class Store {
   /// Minutes of the day; null means that reminder is off.
   int? get sleepAt => _p.getInt('sleepAt');
   set sleepAt(int? v) => _setInt('sleepAt', v);
+
+  /// A notice when the last third of the night starts; asked for, never assumed.
+  bool get lastThirdNotice => _p.getBool('lastThird') ?? false;
+  set lastThirdNotice(bool v) {
+    _p.setBool('lastThird', v);
+    revision.value++;
+  }
+
   int? get workAt => _p.getInt('workAt');
   int? get workEnd => _p.getInt('workEnd');
   set workEnd(int? v) => _setInt('workEnd', v);

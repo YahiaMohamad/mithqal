@@ -3,4 +3,6 @@
   <string name="app_name">مِثقال</string>
   <string name="channel_reminder">التذكير بالفرص</string>
     <string name="channel_nudges">تذكيرات ذكية</string>
+  <string name="channel_places">متابعة المكان</string>
+  <string name="places_notice">مِثقال متابع البيت والمساجد</string>
 </resources>

@@ -76,6 +76,8 @@ class Native {
   static Future<Map<dynamic, dynamic>?> requestLocation({
     required bool background,
   }) => _call<Map<dynamic, dynamic>>('requestLocation', background);
+  static Future<void> allowBattery() => _call('allowBattery');
+
   static Future<Map<dynamic, dynamic>?> currentLocation() =>
       _call<Map<dynamic, dynamic>>('currentLocation');
 

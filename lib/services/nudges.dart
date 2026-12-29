@@ -143,8 +143,17 @@ List<DateTime> adhansOn(DateTime day, (double, double) at) {
 }
 
 /// A lesson the person added: weekly, reminded an hour before.
+/// Lessons are often set by a prayer, not a clock. In the order of the day.
+const lessonAfter = {
+  'fajr': 'بعد الفجر',
+  'dhuhr': 'بعد الضهر',
+  'asr': 'بعد العصر',
+  'maghrib': 'بين المغرب والعشا',
+  'isha': 'بعد العشا',
+};
+
 class Lesson {
-  const Lesson(this.name, this.weekday, this.minute, [this.place]);
+  const Lesson(this.name, this.weekday, this.minute, [this.place, this.after]);
 
   factory Lesson.parse(String raw) {
     final j = json.decode(raw) as Map<String, dynamic>;
@@ -153,6 +162,7 @@ class Lesson {
       j['day'] as int,
       j['minute'] as int,
       j['place'] as String?,
+      j['after'] as String?,
     );
   }
 
@@ -162,11 +172,16 @@ class Lesson {
   /// The name of a saved mosque, if the person tied the lesson to one.
   final String? place;
 
+  /// A key of [lessonAfter] when the lesson follows a prayer; then [minute]
+  /// is not used.
+  final String? after;
+
   String encode() => json.encode({
     'name': name,
     'day': weekday,
     'minute': minute,
     if (place != null) 'place': place,
+    if (after != null) 'after': after,
   });
 }
 
@@ -272,14 +287,35 @@ List<Map<String, Object>> buildEvents(
         'body': body,
       });
     }
+    if (store.lastThirdNotice) {
+      final fajr = adhansOn(day, store.prayerAt)[0];
+      final before = adhansOn(
+        DateTime(day.year, day.month, day.day - 1),
+        store.prayerAt,
+      )[3];
+      add(lastThird(before, fajr), {
+        'kind': 'third',
+        'title': 'بدأ التلت الأخير من الليل',
+        'body':
+            '«من يدعوني فأستجيب له، من يسألني فأعطيه، من يستغفرني فأغفر له». (البخاري 1145)',
+      });
+    }
     for (final raw in store.lessons) {
       final lesson = Lesson.parse(raw);
       if (lesson.weekday != day.weekday) continue;
-      add(clockAt(lesson.minute).subtract(const Duration(hours: 1)), {
+      // A clock time is reminded an hour ahead; a lesson after a prayer, at
+      // that prayer's adhan.
+      final prayer = lessonAfter.keys.toList().indexOf(lesson.after ?? '');
+      final where = lesson.place == null ? '' : ' (${lesson.place})';
+      final at = prayer < 0
+          ? clockAt(lesson.minute).subtract(const Duration(hours: 1))
+          : adhansOn(day, store.prayerAt)[prayer];
+      final title = prayer < 0
+          ? 'درسك بعد ساعة: ${lesson.name}$where'
+          : 'درسك ${lessonAfter[lesson.after]}: ${lesson.name}$where';
+      add(at, {
         'kind': 'lesson',
-        'title':
-            'درسك بعد ساعة: ${lesson.name}'
-            '${lesson.place == null ? '' : ' (${lesson.place})'}',
+        'title': title,
         'body':
             '«من سلك طريقًا يلتمس فيه علمًا سهّل الله له به طريقًا إلى الجنة». (مسلم 2699)',
       });
@@ -289,10 +325,30 @@ List<Map<String, Object>> buildEvents(
   return out;
 }
 
+/// Whether [now] is inside the working hours that were set. A shift that ends
+/// past midnight still belongs to the day it started.
+bool atWork(Store store, DateTime now) {
+  final start = store.workAt;
+  if (start == null) return false;
+  var end = store.workEnd ?? start + 9 * 60;
+  if (end <= start) end += 24 * 60;
+  for (final back in [0, 1]) {
+    final day = DateTime(now.year, now.month, now.day - back);
+    final minute = now.hour * 60 + now.minute + back * 24 * 60;
+    if (store.workDays.contains(day.weekday) &&
+        minute >= start &&
+        minute < end) {
+      return true;
+    }
+  }
+  return false;
+}
+
 class Nudges {
   /// Whether anything that sends a notification has been turned on. Nothing is
   /// sent to someone who never asked.
   static bool enabled(Store store, List<Place> places) =>
+      store.lastThirdNotice ||
       places.isNotEmpty ||
       store.sleepAt != null ||
       store.workAt != null ||
@@ -321,6 +377,7 @@ class Nudges {
     await Native.setNudges(
       json.encode({
         'events': on ? buildEvents(store, at, now: clock()) : const [],
+        'live': on && store.nudge('places') && store.nudge('live'),
         'places': {
           if (on && store.nudge('places'))
             for (final e in placeMessages.entries)

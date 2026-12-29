@@ -10,6 +10,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.Location
 import android.os.Build
 import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingEvent
@@ -41,6 +42,7 @@ object Nudges {
         if (!p.contains("done")) p.edit().putLong("done", System.currentTimeMillis()).apply()
         p.edit().putString("plan", plan).apply()
         schedule(context)
+        PlaceService.sync(context)
     }
 
     fun savePlaces(context: Context, places: String) {
@@ -109,7 +111,7 @@ object Nudges {
                 val body = if (at(context, "home")) e.optString("body") else e.optString("away")
                 if (body.isNotEmpty()) show(context, 500, e.getString("title"), body)
             } else {
-                val id = mapOf("sleep" to 501, "work" to 502, "daily" to 503)[kind] ?: 504
+                val id = mapOf("sleep" to 501, "work" to 502, "daily" to 503, "third" to 506)[kind] ?: 504
                 show(context, id, e.getString("title"), e.getString("body"))
             }
         }
@@ -131,6 +133,7 @@ object Nudges {
      * Adding an id again replaces it.
      */
     fun watch(context: Context) {
+        PlaceService.sync(context)
         val list = JSONArray(places(context))
         if (list.length() == 0 || !hasLocation(context) || !hasBackground(context)) return
         // Two circles a place: a wide one to greet on the way in, and a tight
@@ -169,23 +172,51 @@ object Nudges {
         prefs(context).edit().putStringSet("inside", inside(context) + key + "$key:near").apply()
     }
 
+    /** A geofence only wakes us; where we are is judged by [check]. */
     private fun moved(context: Context, intent: Intent) {
         val event = GeofencingEvent.fromIntent(intent) ?: return
         if (event.hasError()) return
-        val entered = event.geofenceTransition == Geofence.GEOFENCE_TRANSITION_ENTER
-        for (fence in event.triggeringGeofences ?: return) {
-            val key = fence.requestId
-            val now = inside(context)
-            if (entered == (key in now)) continue // No change, no message.
-            prefs(context).edit().putStringSet("inside", if (entered) now + key else now - key).apply()
-            if (System.currentTimeMillis() < prefs(context).getLong("quietUntil", 0)) continue
-            // The wide circle speaks on the way in, the tight one on the way out.
-            if (entered != key.endsWith(":near")) continue
-            val type = key.removeSuffix(":near").substringAfter(':')
+        check(context, event.triggeringLocation ?: return, silent = false)
+    }
+
+    /**
+     * Compares a fix with the saved places, keeps what we are inside of, and
+     * speaks on the way. Only the nearest place counts, so a home next to a
+     * mosque is not the mosque. Returns the metres to it, or null when the fix
+     * is too rough to judge by.
+     */
+    @Synchronized
+    fun check(context: Context, here: Location, silent: Boolean): Float? {
+        val list = JSONArray(places(context))
+        if (list.length() == 0 || (here.hasAccuracy() && here.accuracy > 100f)) return null
+        val old = inside(context)
+        val (key, metres) = (0 until list.length()).map {
+            val place = list.getJSONObject(it)
+            val out = FloatArray(1)
+            Location.distanceBetween(
+                here.latitude, here.longitude, place.getDouble("lat"), place.getDouble("lng"), out,
+            )
+            "${place.getString("id")}:${place.getString("type")}" to out[0]
+            // The one we are already at keeps a small head start.
+        }.minBy { it.second - if (it.first in old || "${it.first}:near" in old) 20f else 0f }
+        val now = mutableSetOf<String>()
+        if (metres <= if (key in old) 100f else 80f) now += key
+        if (metres <= if ("$key:near" in old) 220f else 180f) now += "$key:near"
+        if (now == old) return metres
+        val p = prefs(context)
+        p.edit().putStringSet("inside", now).apply()
+        if (silent || System.currentTimeMillis() < p.getLong("quietUntil", 0)) return metres
+        // The tight circle speaks on the way out, the wide one on the way in.
+        for (left in (old - now).filter { !it.endsWith(":near") }) {
+            val type = left.substringAfter(':')
             // A late "you left home" is noise once the mosque is reached.
-            if (type == "home" && !entered && at(context, "mosque")) continue
-            say(context, type, entered)
+            if (type == "home" && at(context, "mosque")) continue
+            say(context, type, false)
         }
+        for (come in (now - old).filter { it.endsWith(":near") }) {
+            say(context, come.removeSuffix(":near").substringAfter(':'), true)
+        }
+        return metres
     }
 
     private fun say(context: Context, type: String, entered: Boolean) {
@@ -203,7 +234,7 @@ object Nudges {
         }
         // Not the same words twice within a few hours.
         val p = prefs(context)
-        val wait = if (name == "leaveToPray" || name.startsWith("enterMosque")) 60 else 180
+        val wait = if (name == "leaveHome" || name == "enterHome") 30 else 60
         if (now - p.getLong("said_$name", 0) < wait * MINUTE) return
         val message = messages.optJSONObject(name) ?: return
         p.edit().putLong("said_$name", now).apply()
@@ -240,9 +271,16 @@ object Nudges {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
+    /** Whether the plan asks for our own watching of the places. */
+    fun wantsLive(c: Context) = JSONObject(prefs(c).getString("plan", "{}")!!).optBoolean("live") &&
+        JSONArray(places(c)).length() > 0 && hasLocation(c) && hasBackground(c)
+
     fun handle(context: Context, intent: Intent) {
         when (intent.action) {
-            FIRE -> fire(context)
+            FIRE -> {
+                fire(context)
+                PlaceService.sync(context) // In case the phone closed it.
+            }
             GEOFENCE -> moved(context, intent)
             DISMISS -> context.getSystemService(NotificationManager::class.java)
                 .cancel(intent.getIntExtra("id", 0))

@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.WindowManager
 import com.google.android.gms.location.LocationServices
@@ -132,7 +133,16 @@ class MainActivity : FlutterActivity() {
             "requestLocation" -> requestLocation(result, call.arguments == true)
             "currentLocation" -> currentLocation(result)
             "places" -> result.success(Nudges.places(this))
-            "inside" -> result.success(Nudges.insideTypes(this))
+            "inside" -> inside(result)
+            "allowBattery" -> {
+                start(
+                    Intent(
+                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:$packageName"),
+                    ),
+                )
+                result.success(null)
+            }
             "setPlaces" -> {
                 call.argument<String>("inside")?.let { Nudges.markInside(this, it) }
                 Nudges.savePlaces(this, call.argument("places")!!)
@@ -212,7 +222,11 @@ class MainActivity : FlutterActivity() {
     private var locationResult: MethodChannel.Result? = null
 
     private fun locationState() =
-        mapOf("fine" to Nudges.hasLocation(this), "background" to Nudges.hasBackground(this))
+        mapOf(
+            "fine" to Nudges.hasLocation(this),
+            "background" to Nudges.hasBackground(this),
+            "battery" to getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName),
+        )
 
     /** Android wants the two asked apart: first while open, then always. */
     private fun requestLocation(result: MethodChannel.Result, background: Boolean) {
@@ -226,6 +240,23 @@ class MainActivity : FlutterActivity() {
         locationResult?.success(locationState())
         locationResult = result
         requestPermissions(wanted, 8)
+    }
+
+    /** Where we are now, not where the last geofence event left us. */
+    private fun inside(result: MethodChannel.Result) {
+        Nudges.watch(this) // The system drops geofences now and then.
+        fun answer() = result.success(Nudges.insideTypes(this))
+        if (!Nudges.hasLocation(this)) return answer()
+        try {
+            LocationServices.getFusedLocationProviderClient(this)
+                .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+                .addOnCompleteListener {
+                    if (it.isSuccessful) it.result?.let { here -> Nudges.check(this, here, silent = true) }
+                    answer()
+                }
+        } catch (_: SecurityException) {
+            answer()
+        }
     }
 
     private fun currentLocation(result: MethodChannel.Result) {

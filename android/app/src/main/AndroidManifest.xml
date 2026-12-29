@@ -12,6 +12,10 @@
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
   <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
+  <!-- To watch the places while the app is closed, with a quiet notice. -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
   <queries>
     <package android:name="com.salahpath.app.adhan"/>
     <package android:name="com.salahpath.app.azkar"/>
@@ -25,6 +29,10 @@
       android:dataExtractionRules="@xml/data_extraction_rules"
       android:name="${applicationName}"
       android:icon="@mipmap/ic_launcher">
+    <service
+        android:name=".PlaceService"
+        android:exported="false"
+        android:foregroundServiceType="location"/>
     <activity
         android:name=".MainActivity"
         android:exported="true"

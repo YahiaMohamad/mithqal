@@ -25,6 +25,11 @@ const prayerNames = ['الفجر', 'الظهر', 'العصر', 'المغرب', '
 /// The sunnah prayed between the adhan and the iqama; none for the others.
 const _before = {0: 'ركعتا الفجر', 1: 'السنن الرواتب', 2: 'أربع قبل العصر'};
 
+/// When the last third of the night that ends at [fajr] begins; the night is
+/// from [maghrib] to it.
+DateTime lastThird(DateTime maghrib, DateTime fajr) =>
+    fajr.subtract(fajr.difference(maghrib) ~/ 3);
+
 /// [adhans] are today's five, [iqama] the minutes after each.
 Moment momentAt(
   DateTime now,
@@ -41,6 +46,23 @@ Moment momentAt(
       : within(after(2, 0), adhans[4])
       ? 'evening'
       : null;
+  // Last night's maghrib is today's, a day back: a minute out at most.
+  final third = lastThird(
+    adhans[3].subtract(const Duration(days: 1)),
+    adhans[0],
+  );
+  if (within(third, adhans[0])) {
+    return Moment(
+      label: 'التلت الأخير من الليل',
+      titles: const [
+        'التلت الأخير من الليل',
+        'الدعاء في السجود',
+        'سيد الاستغفار',
+        'الوتر',
+      ],
+      adhkar: adhkar,
+    );
+  }
   for (var p = 0; p < 5; p++) {
     if (within(adhans[p], after(p, 0))) {
       return Moment(

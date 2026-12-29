@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../services/insider.dart';
 import '../services/niyyat.dart';
 import '../services/store.dart';
 import '../theme/app_theme.dart';
+import '../services/insider.dart';
 import '../widgets/brand.dart';
-import 'about_screen.dart';
+import 'habits_screen.dart';
 
 /// Intentions: work first (general, then an optional job), then the family.
 class NiyyatScreen extends StatelessWidget {
@@ -46,9 +46,14 @@ class NiyyatScreen extends StatelessWidget {
               ),
               TextButton(
                 onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
+                  MaterialPageRoute<void>(
+                    builder: (_) => const TrackScreen(
+                      'habits',
+                      child: HabitsScreen(open: 'work'),
+                    ),
+                  ),
                 ),
-                child: const Text('عرّفنا عليك (لو تحب)'),
+                child: const Text('شغلك وبياناتك (بتزوّد نيات تناسبك)'),
               ),
               const SizedBox(height: 8),
               _title('في الشغل'),
@@ -61,31 +66,6 @@ class NiyyatScreen extends StatelessWidget {
               if (own != null) _card(context, own, pick: true),
               for (final n in store.readyWorkNiyyat)
                 _card(context, n, pick: true),
-              const SizedBox(height: 12),
-              const Text(
-                'شغال إيه؟ (لو حابب)',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
-              Text(
-                'اختار لو شغلك من دول، عشان نزوّدك بنية تخصه.',
-                style: TextStyle(fontSize: 13, color: c.muted),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final (key, label, _) in jobNiyyat)
-                    ChoiceChip(
-                      label: Text(label),
-                      selected: job == key,
-                      onSelected: (on) {
-                        if (on) Insider.instance.count('job_set');
-                        Store.instance.job = on ? key : null;
-                      },
-                    ),
-                ],
-              ),
               const SizedBox(height: 24),
               _title('وانت نازل'),
               ..._mine(context, 'out'),

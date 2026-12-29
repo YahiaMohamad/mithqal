@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/insider.dart';
+import '../services/niyyat.dart';
 import '../services/nudges.dart';
 import '../services/platform.dart';
 import '../services/store.dart';
@@ -31,9 +32,12 @@ Future<int?> _pickTime(BuildContext context, int initial) async {
   return t == null ? null : t.hour * 60 + t.minute;
 }
 
-/// The one place for everything that can be set.
+/// Everything about the person, then the reminders: one place for all of it.
 class HabitsScreen extends StatefulWidget {
-  const HabitsScreen({super.key});
+  const HabitsScreen({super.key, this.open});
+
+  /// The section to show already unfolded: `me` or `work`.
+  final String? open;
 
   @override
   State<HabitsScreen> createState() => _HabitsScreenState();
@@ -43,6 +47,7 @@ class _HabitsScreenState extends State<HabitsScreen>
     with WidgetsBindingObserver {
   List<Place> _places = const [];
   bool _fine = false, _background = false, _busy = false;
+  bool _battery = false;
   String? _note;
 
   Store get _store => Store.instance;
@@ -76,6 +81,7 @@ class _HabitsScreenState extends State<HabitsScreen>
     setState(() {
       _fine = state?['fine'] == true;
       _background = state?['background'] == true;
+      _battery = state?['battery'] == true;
       _places = places;
     });
   }
@@ -86,6 +92,9 @@ class _HabitsScreenState extends State<HabitsScreen>
         builder: (context) => AlertDialog(
           title: Text(title),
           content: Text(text),
+          actionsAlignment: MainAxisAlignment.center,
+          actionsOverflowAlignment: OverflowBarAlignment.center,
+          actionsOverflowDirection: VerticalDirection.up,
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -230,19 +239,65 @@ class _HabitsScreenState extends State<HabitsScreen>
     await Native.requestNotifications();
   }
 
-  Future<void> _addLesson() async {
+  /// Adds a lesson, or edits the one at [index].
+  Future<void> _lesson([int? index]) async {
     final lesson = await showDialog<Lesson>(
       context: context,
       builder: (_) => _LessonDialog([
         for (final p in _places)
           if (p.type == 'mosque') p.name,
-      ]),
+      ], index == null ? null : Lesson.parse(_store.lessons[index])),
     );
     if (lesson == null) return;
-    _store.lessons = [..._store.lessons, lesson.encode()];
-    Insider.instance.count('lesson_add');
+    final all = [..._store.lessons];
+    index == null ? all.add(lesson.encode()) : all[index] = lesson.encode();
+    _store.lessons = all;
+    if (index == null) Insider.instance.count('lesson_add');
     await Native.requestNotifications();
   }
+
+  /// A section that stays folded until wanted, with what it holds under it.
+  Widget _section(
+    String title,
+    String under,
+    IconData icon,
+    List<Widget> children, {
+    bool open = false,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: SoftCard(
+      padding: EdgeInsets.zero,
+      child: ExpansionTile(
+        shape: const Border(),
+        collapsedShape: const Border(),
+        initiallyExpanded: open,
+        leading: Icon(icon),
+        title: Text(
+          title,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+        ),
+        subtitle: Text(
+          under,
+          style: TextStyle(fontSize: 13, color: context.colors.muted),
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    ),
+  );
+
+  Widget _group(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
+    child: Text(
+      text,
+      style: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: context.colors.muted,
+      ),
+    ),
+  );
 
   Widget _card(String title, String under, List<Widget> children) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
@@ -299,14 +354,17 @@ class _HabitsScreenState extends State<HabitsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(titleSpacing: 0, title: const Text('الإعدادات')),
+      appBar: AppBar(titleSpacing: 0, title: const Text('بياناتي وإعداداتي')),
       body: ValueListenableBuilder(
         valueListenable: Store.revision,
         builder: (context, _, _) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            _link('عرّفنا عليك', Icons.person_outline, const AboutScreen()),
-            _card('البيت والمساجد', 'دعاء الخروج والرجوع، و«انزل بدري».', [
+            _group('بياناتي (كلها اختيارية وبتفضل على موبايلك)'),
+            _section('أنا', 'أخ ولا أخت، السن، وأهلي', Icons.person_outline, [
+              const AboutForm(),
+            ], open: widget.open == 'me'),
+            _section('أماكني', 'البيت والمساجد', Icons.place_outlined, [
               if (!_fine || !_background)
                 FilledButton(
                   onPressed: _allowLocation,
@@ -353,6 +411,20 @@ class _HabitsScreenState extends State<HabitsScreen>
                   ),
                 ),
               if (_places.isNotEmpty) ...[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('متابعة دقيقة'),
+                  subtitle: const Text(
+                    'يعرف على طول إنك خرجت أو وصلت. بيظهر إشعار ثابت وبيسحب بطارية أكتر.',
+                  ),
+                  value: _store.nudge('live'),
+                  onChanged: (v) => _store.setNudge('live', v),
+                ),
+                if (!_battery)
+                  OutlinedButton(
+                    onPressed: Native.allowBattery,
+                    child: const Text('ما تخليش الموبايل يقفل مِثقال'),
+                  ),
                 _switch(
                   'دعاء الخروج والدخول',
                   _store.nudge('places'),
@@ -365,20 +437,51 @@ class _HabitsScreenState extends State<HabitsScreen>
                 ),
               ],
             ]),
-            if (_store.showWeak case final weak?)
-              _card('المرويّات الضعيفة', 'ضعفها خفيف، وبتتعلّم بكلمة «رُوي».', [
-                _switch('اعرضها لي', weak, (on) => _store.showWeak = on),
-              ]),
-            _card('النوم', 'كل ليلة حاجة واحدة بفضلها، قبل نومك بتلت ساعة.', [
+            _section('نومي', 'بتنام امتى', Icons.bedtime_outlined, [
               _switch('فكرني قبل النوم', _store.sleepAt != null, _setSleep),
               if (_store.sleepAt case final t?)
                 TextButton(
                   onPressed: () => _setSleep(true),
                   child: Text('بنام ${_time(context, t)} · غيّر'),
                 ),
+
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('نبهني أول التلت الأخير'),
+                subtitle: const Text(
+                  'إشعار قبل الفجر بكام ساعة. مقفول لحد ما تفتحه بنفسك.',
+                ),
+                value: _store.lastThirdNotice,
+                onChanged: (on) async {
+                  _store.lastThirdNotice = on;
+                  if (on) await Native.requestNotifications();
+                },
+              ),
             ]),
-            _card('الشغل', 'نية أول ما تبدأ، وكل ساعتين ونص لحد ما تخلص.', [
-              _switch('جدد نيتي', _store.workAt != null, _setWork),
+            _section('شغلي', 'المهنة والمواعيد', Icons.work_outline, [
+              const Text('شغال إيه؟ عشان نزوّدك بنية تخصه.'),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final (key, label, _) in jobNiyyat)
+                    ChoiceChip(
+                      label: Text(label),
+                      selected: _store.job == key,
+                      onSelected: (on) {
+                        if (on) Insider.instance.count('job_set');
+                        _store.job = on ? key : null;
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _switch(
+                'فكرني بنيتي وأنا في الشغل',
+                _store.workAt != null,
+                _setWork,
+              ),
               if (_store.workAt case final t?) ...[
                 TextButton(
                   onPressed: () => _setWork(true),
@@ -414,8 +517,8 @@ class _HabitsScreenState extends State<HabitsScreen>
                   ],
                 ),
               ],
-            ]),
-            _card('دروسي', 'ضيف درس عايز تحضره، ونفكرك قبلها بساعة.', [
+            ], open: widget.open == 'work'),
+            _section('دروسي', 'دروس عايز تحضرها', Icons.menu_book_outlined, [
               for (final (i, raw) in _store.lessons.indexed)
                 Builder(
                   builder: (context) {
@@ -424,9 +527,12 @@ class _HabitsScreenState extends State<HabitsScreen>
                       contentPadding: EdgeInsets.zero,
                       title: Text(l.name),
                       subtitle: Text(
-                        '${_days[l.weekday]} · ${_time(context, l.minute)}'
-                        '${l.place == null ? '' : ' · ${l.place}'}',
+                        '${_days[l.weekday]} · '
+                        '${lessonAfter[l.after] ?? _time(context, l.minute)}'
+                        '${l.place == null ? '' : ' · ${l.place}'}'
+                        '\nدوس للتعديل',
                       ),
+                      onTap: () => _lesson(i),
                       trailing: IconButton(
                         tooltip: 'امسح',
                         icon: const Icon(Icons.delete_outline),
@@ -436,11 +542,9 @@ class _HabitsScreenState extends State<HabitsScreen>
                     );
                   },
                 ),
-              OutlinedButton(
-                onPressed: _addLesson,
-                child: const Text('ضيف درس'),
-              ),
+              OutlinedButton(onPressed: _lesson, child: const Text('ضيف درس')),
             ]),
+            _group('تذكيرات تانية'),
             _card('على مدار اليوم', 'مرة واحدة العصر: صدقة أو صلة أو ورد.', [
               _switch(
                 'فكرني',
@@ -453,6 +557,10 @@ class _HabitsScreenState extends State<HabitsScreen>
             _card('الصبح وبالليل', 'تذكير تفتح بيه التطبيق.', [
               const DailyReminders(),
             ]),
+            if (_store.showWeak case final weak?)
+              _card('المرويّات الضعيفة', 'ضعفها خفيف، وبتتعلّم بكلمة «رُوي».', [
+                _switch('اعرضها لي', weak, (on) => _store.showWeak = on),
+              ]),
             _link(
               'عن الناشر وتطبيقاتنا',
               Icons.info_outline,
@@ -466,18 +574,26 @@ class _HabitsScreenState extends State<HabitsScreen>
 }
 
 class _LessonDialog extends StatefulWidget {
-  const _LessonDialog(this.mosques);
+  const _LessonDialog(this.mosques, this.old);
 
   final List<String> mosques;
+  final Lesson? old;
 
   @override
   State<_LessonDialog> createState() => _LessonDialogState();
 }
 
 class _LessonDialogState extends State<_LessonDialog> {
-  final _name = TextEditingController();
-  int _day = 6, _minute = 18 * 60;
-  String? _place;
+  late final _name = TextEditingController(text: widget.old?.name);
+  late int _day = widget.old?.weekday ?? 6;
+  late int _minute = widget.old?.minute ?? 18 * 60;
+  late String? _place = widget.old?.place;
+
+  /// Null means by the clock.
+  late String? _after = widget.old == null ? 'asr' : widget.old!.after;
+
+  /// The saved mosques, and the lesson's own if it was renamed since.
+  late final _mosques = {...widget.mosques, ?widget.old?.place};
 
   @override
   void dispose() {
@@ -487,7 +603,8 @@ class _LessonDialogState extends State<_LessonDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('درس جديد'),
+    title: Text(widget.old == null ? 'درس جديد' : 'عدّل الدرس'),
+    scrollable: true,
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -504,26 +621,45 @@ class _LessonDialogState extends State<_LessonDialog> {
           ],
           onChanged: (v) => setState(() => _day = v!),
         ),
-        if (widget.mosques.isNotEmpty)
+        if (_mosques.isNotEmpty)
           DropdownButton<String?>(
             isExpanded: true,
             value: _place,
             items: [
               const DropdownMenuItem(child: Text('من غير مسجد معين')),
-              for (final m in widget.mosques)
+              for (final m in _mosques)
                 DropdownMenuItem(value: m, child: Text(m)),
             ],
             onChanged: (v) => setState(() => _place = v),
           ),
-        TextButton(
-          onPressed: () async {
-            final t = await _pickTime(context, _minute);
-            if (t != null) setState(() => _minute = t);
-          },
-          child: Text('الساعة ${_time(context, _minute)}'),
+        DropdownButton<String?>(
+          isExpanded: true,
+          value: _after,
+          items: [
+            for (final MapEntry(:key, :value) in lessonAfter.entries)
+              DropdownMenuItem(value: key, child: Text(value)),
+            const DropdownMenuItem(child: Text('بساعة معينة')),
+          ],
+          onChanged: (v) => setState(() => _after = v),
+        ),
+        if (_after == null)
+          TextButton(
+            onPressed: () async {
+              final t = await _pickTime(context, _minute);
+              if (t != null) setState(() => _minute = t);
+            },
+            child: Text('الساعة ${_time(context, _minute)} · غيّر'),
+          ),
+        const SizedBox(height: 8),
+        Text(
+          _after == null ? 'هنفكرك قبله بساعة.' : 'هنفكرك مع أذان الصلاة دي.',
+          style: TextStyle(fontSize: 13, color: context.colors.muted),
         ),
       ],
     ),
+    actionsAlignment: MainAxisAlignment.center,
+    actionsOverflowAlignment: OverflowBarAlignment.center,
+    actionsOverflowDirection: VerticalDirection.up,
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
@@ -533,9 +669,9 @@ class _LessonDialogState extends State<_LessonDialog> {
         onPressed: () {
           final name = _name.text.trim();
           if (name.isEmpty) return;
-          Navigator.pop(context, Lesson(name, _day, _minute, _place));
+          Navigator.pop(context, Lesson(name, _day, _minute, _place, _after));
         },
-        child: const Text('ضيفه'),
+        child: Text(widget.old == null ? 'ضيفه' : 'احفظ'),
       ),
     ],
   );
@@ -563,6 +699,9 @@ class _NameDialogState extends State<_NameDialog> {
   Widget build(BuildContext context) => AlertDialog(
     title: const Text('اسم المكان'),
     content: TextField(controller: _name, autofocus: true, maxLength: 40),
+    actionsAlignment: MainAxisAlignment.center,
+    actionsOverflowAlignment: OverflowBarAlignment.center,
+    actionsOverflowDirection: VerticalDirection.up,
     actions: [
       FilledButton(
         onPressed: () => Navigator.pop(context, _name.text),

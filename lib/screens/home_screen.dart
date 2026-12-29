@@ -14,7 +14,6 @@ import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
 import 'forsa_screen.dart';
 import 'habits_screen.dart';
-import 'about_screen.dart';
 import 'niyyat_screen.dart';
 import 'prayer_screen.dart';
 
@@ -141,7 +140,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             const Wordmark(size: 40),
             const Spacer(),
             IconButton(
-              tooltip: 'الإعدادات',
+              tooltip: 'بياناتي وإعداداتي',
               onPressed: () => _openHabits(context),
               icon: const Icon(Icons.settings_outlined),
             ),
@@ -209,7 +208,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           _adhkarCard(context, time),
           const SizedBox(height: 10),
         ],
-        const _NiyyaCard(),
+        // The work intention belongs to the working hours, once they are known.
+        if (store.workAt == null || atWork(store, now)) const _NiyyaCard(),
         ..._setup(context),
         if (picks.length > 1) _heading('وكمان في الوقت ده'),
         for (final f in picks.where((f) => f.id != top.id).take(3))
@@ -296,22 +296,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ),
   );
 
-  void _openHabits(BuildContext context) => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => const TrackScreen('habits', child: HabitsScreen()),
-    ),
-  );
+  void _openHabits(BuildContext context, {String? open}) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              TrackScreen('habits', child: HabitsScreen(open: open)),
+        ),
+      );
 
   /// One offer at a time, and it goes away for three days if refused.
   List<Widget> _setup(BuildContext context) {
     final store = Store.instance;
     if (clock().millisecondsSinceEpoch < store.setupHiddenUntil) return [];
     final about = !store.aboutDone;
-    void open() => about
-        ? Navigator.of(
-            context,
-          ).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen()))
-        : _openHabits(context);
+    void open() {
+      if (!about) return _openHabits(context);
+      store.aboutDone = true;
+      _openHabits(context, open: 'me');
+    }
+
     final (title, under) = about
         ? ('عرّفنا عليك، لو تحب', 'عشان مانقولكش كلام مش بتاعك.')
         : !store.hasPlace
