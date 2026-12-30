@@ -262,6 +262,21 @@ class Store {
   set catalog(String? v) =>
       v == null ? _p.remove('catalog') : _p.setString('catalog', v);
 
+  /// When to be reminded of the adhkar of [slot] (`morning`, `evening`): a
+  /// key of `azkarTimes`, minutes of the day, or `off`.
+  String azkarAt(String slot) {
+    final chosen = _p.getString('azkar_$slot');
+    if (chosen != null) return chosen;
+    // Whoever switched off the old daily opener keeps it off.
+    if (reminderChosen(slot) && !reminderOn(slot)) return 'off';
+    return slot == 'morning' ? 'fajr' : 'asr';
+  }
+
+  void setAzkarAt(String slot, String at) {
+    _p.setString('azkar_$slot', at);
+    revision.value++;
+  }
+
   bool reminderChosen(String slot) => _p.containsKey('reminder_$slot');
   bool reminderOn(String slot) => _p.getBool('reminder_$slot') ?? false;
   int reminderMinute(String slot) =>

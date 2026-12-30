@@ -112,7 +112,7 @@ object Nudges {
                 val body = if (at(context, "home")) e.optString("body") else e.optString("away")
                 if (body.isNotEmpty()) show(context, 500, e.getString("title"), body)
             } else {
-                val id = mapOf("sleep" to 501, "work" to 502, "daily" to 503, "third" to 506, "friday" to 507, "fast" to 508, "kin" to 509)[kind] ?: 504
+                val id = mapOf("sleep" to 501, "work" to 502, "daily" to 503, "third" to 506, "friday" to 507, "fast" to 508, "kin" to 509, "morningAzkar" to 510, "eveningAzkar" to 511)[kind] ?: 504
                 show(context, id, e.getString("title"), e.getString("body"))
             }
         }

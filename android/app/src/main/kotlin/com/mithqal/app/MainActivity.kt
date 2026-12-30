@@ -145,6 +145,14 @@ class MainActivity : FlutterActivity() {
             "currentLocation" -> currentLocation(result)
             "places" -> result.success(Nudges.places(this))
             "inside" -> inside(result)
+            "channelSettings" -> {
+                start(
+                    Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, call.arguments as String),
+                )
+                result.success(null)
+            }
             "allowBattery" -> {
                 start(
                     Intent(

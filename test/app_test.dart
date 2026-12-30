@@ -201,6 +201,22 @@ void main() {
     });
   });
 
+  test('adhkar reminders follow the chosen time', () {
+    final store = Store.instance;
+    final day = DateTime(2027, 1, 4);
+    final adhans = adhansOn(day, store.prayerAt);
+    expect(azkarMoment(store, day, 'fajr').isAfter(adhans[0]), isTrue);
+    expect(azkarMoment(store, day, 'sunrise').hour, inInclusiveRange(6, 8));
+    store.setAzkarAt('morning', '${7 * 60}');
+    store.setAzkarAt('evening', 'off');
+    final events = buildEvents(store, null, now: day, days: 1);
+    final morning = events.singleWhere((e) => e['kind'] == 'morningAzkar');
+    expect(morning['t'], DateTime(2027, 1, 4, 7).millisecondsSinceEpoch);
+    expect(events.where((e) => e['kind'] == 'eveningAzkar'), isEmpty);
+    store.setAzkarAt('morning', 'fajr');
+    store.setAzkarAt('evening', 'asr');
+  });
+
   test('the Asr sunnah waits for the adhan', () {
     final asr = DateTime(2026, 12, 29, 14, 45);
     List<String> at(int h, int m) =>
@@ -373,7 +389,11 @@ void main() {
     await tester.tap(find.text('احفظ'));
     await tester.pumpAndSettle();
     expect(Lesson.parse(Store.instance.lessons.single).name, 'فقه');
-    await tester.scrollUntilVisible(find.text('بالليل'), 300);
+    await tester.scrollUntilVisible(
+      find.text('أذكار المساء'),
+      300,
+      scrollable: list,
+    );
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 

@@ -1,7 +1,7 @@
 name: mithqal
 description: مِثقال — فرص الأجر على حسب وقتك وحالك.
 publish_to: 'none'
-version: 0.6.0+1
+version: 0.6.1+1
 
 environment:
   sdk: ^3.9.0

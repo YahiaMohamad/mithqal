@@ -289,6 +289,30 @@ List<Map<String, Object>> buildEvents(
         'body': body,
       });
     }
+    for (final (slot, title, body) in const [
+      (
+        'morning',
+        'أذكار الصباح',
+        '﴿وَسَبِّحْ بِحَمْدِ رَبِّكَ قَبْلَ طُلُوعِ الشَّمْسِ﴾ (طه 130)',
+      ),
+      (
+        'evening',
+        'أذكار المساء',
+        '﴿وَسَبِّحْ بِحَمْدِ رَبِّكَ بِالْعَشِيِّ وَالْإِبْكَارِ﴾ (غافر 55)',
+      ),
+    ]) {
+      final at = store.azkarAt(slot);
+      // Nothing for what is already marked as done today.
+      if (at == 'off' ||
+          (i == 0 && store.doneToday.contains('اليوم والليلة|$title'))) {
+        continue;
+      }
+      add(azkarMoment(store, day, at), {
+        'kind': '${slot}Azkar',
+        'title': title,
+        'body': body,
+      });
+    }
     if (store.lastThirdNotice) {
       final fajr = adhansOn(day, store.prayerAt)[0];
       final before = adhansOn(
@@ -468,11 +492,39 @@ List<Map<String, Object>> widgetTimeline(
   ];
 }
 
+/// The times offered for each set of adhkar; a clock time can be picked too.
+const azkarTimes = {
+  'morning': {'fajr': 'بعد الفجر', 'sunrise': 'بعد الشروق (الضحى)'},
+  'evening': {'asr': 'بعد العصر', 'maghrib': 'بعد المغرب'},
+};
+
+/// The moment of [day] that [at] stands for.
+DateTime azkarMoment(Store store, DateTime day, String at) {
+  final minute = int.tryParse(at);
+  if (minute != null) {
+    return DateTime(day.year, day.month, day.day, 0, minute);
+  }
+  if (at == 'sunrise') {
+    return PrayerTimes(
+      Coordinates(store.prayerAt.$1, store.prayerAt.$2),
+      DateComponents.from(day),
+      CalculationMethod.egyptian.getParameters(),
+    ).sunrise.toLocal().add(const Duration(minutes: 20));
+  }
+  final p = const {'fajr': 0, 'asr': 2, 'maghrib': 3}[at]!;
+  return adhansOn(
+    day,
+    store.prayerAt,
+  )[p].add(Duration(minutes: iqamaAfter[p] + 15));
+}
+
 class Nudges {
   /// Whether anything that sends a notification has been turned on. Nothing is
   /// sent to someone who never asked.
   static bool enabled(Store store, List<Place> places) =>
       store.lastThirdNotice ||
+      store.azkarAt('morning') != 'off' ||
+      store.azkarAt('evening') != 'off' ||
       store.reminds('friday') ||
       store.reminds('fastWeekly') ||
       store.reminds('fastMonthly') ||

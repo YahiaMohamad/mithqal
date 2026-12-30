@@ -443,6 +443,11 @@ class _HabitsScreenState extends State<HabitsScreen>
                   value: _store.nudge('live'),
                   onChanged: (v) => _store.setNudge('live', v),
                 ),
+                if (_store.nudge('live'))
+                  TextButton(
+                    onPressed: () => Native.channelSettings('places'),
+                    child: const Text('اخفي الإشعار الثابت'),
+                  ),
                 if (!_battery)
                   OutlinedButton(
                     onPressed: Native.allowBattery,
@@ -623,8 +628,8 @@ class _HabitsScreenState extends State<HabitsScreen>
               if (_store.nudge('daily') && !Nudges.enabled(_store, _places))
                 const Text('بيشتغل مع أول تذكير تفعّله فوق.'),
             ]),
-            _card('الصبح وبالليل', 'تذكير تفتح بيه التطبيق.', [
-              const DailyReminders(),
+            _card('أذكار الصباح والمساء', 'تذكير تفتح بيه التطبيق.', [
+              const AzkarReminders(),
             ]),
             if (_store.showWeak case final weak?)
               _card('المرويّات الضعيفة', 'ضعفها خفيف، وبتتعلّم بكلمة «رُوي».', [

@@ -49,7 +49,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       Store.instance.askedNotifications = true;
       await Native.requestNotifications();
     }
-    await startDailyReminders();
+    await endOldOpeners();
     final inside = await Native.inside();
     if (mounted) setState(() => _inMosque = inside.contains('mosque'));
   }

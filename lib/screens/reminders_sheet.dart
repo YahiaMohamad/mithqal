@@ -1,86 +1,87 @@
 import 'package:flutter/material.dart';
 
-import '../services/insider.dart';
+import '../services/nudges.dart';
 import '../services/platform.dart';
 import '../services/store.dart';
 
-Future<void> _set(String slot, bool on, int minute) async {
-  await Store.instance.saveReminder(slot, on, minute);
-  await Native.setReminder(
-    slot: slot,
-    on: on,
-    minuteOfDay: minute,
-    title: 'مِثقال',
-    body: slot == 'morning' ? 'فرص الصبح مستنياك' : 'اختم يومك بفرصة',
-    category: slot == 'morning' ? 1 : 2,
-  );
-}
-
-/// The morning and evening openers start on; a choice already made stays.
-Future<void> startDailyReminders() async {
+/// The general morning and evening openers gave way to the adhkar reminders.
+Future<void> endOldOpeners() async {
   for (final slot in const ['morning', 'evening']) {
-    if (Store.instance.reminderChosen(slot)) continue;
-    await _set(slot, true, Store.instance.reminderMinute(slot));
+    if (!Store.instance.reminderOn(slot)) continue;
+    // Keeps the person's "on": the adhkar reminder starts on.
+    Store.instance.setAzkarAt(slot, Store.instance.azkarAt(slot));
+    await Store.instance.saveReminder(
+      slot,
+      false,
+      Store.instance.reminderMinute(slot),
+    );
+    await Native.setReminder(
+      slot: slot,
+      on: false,
+      minuteOfDay: 0,
+      title: '',
+      body: '',
+      category: 0,
+    );
   }
 }
 
-/// The morning and evening openers, shown inside the habits screen.
-class DailyReminders extends StatefulWidget {
-  const DailyReminders({super.key});
+/// When to be reminded of the morning and the evening adhkar.
+class AzkarReminders extends StatelessWidget {
+  const AzkarReminders({super.key});
 
   @override
-  State<DailyReminders> createState() => _RemindersState();
-}
-
-class _RemindersState extends State<DailyReminders> {
-  bool _refused = false;
-
-  Future<void> _save(String slot, bool on, int minute) async {
-    if (on && !await Native.requestNotifications()) {
-      setState(() => _refused = true);
-      return;
-    }
-    await _set(slot, on, minute);
-    if (on) Insider.instance.count('reminder_on');
-    if (mounted) setState(() => _refused = false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final store = Store.instance;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: Store.revision,
+    builder: (context, _, _) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final (slot, label) in const [
-          ('morning', 'الصبح'),
-          ('evening', 'بالليل'),
-        ])
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(label),
-            subtitle: InkWell(
-              onTap: () async {
-                final m = store.reminderMinute(slot);
-                final t = await showTimePicker(
-                  context: context,
-                  initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
-                );
-                if (t != null) {
-                  await _save(slot, true, t.hour * 60 + t.minute);
-                }
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text(
-                  '${TimeOfDay(hour: store.reminderMinute(slot) ~/ 60, minute: store.reminderMinute(slot) % 60).format(context)} · غيّر الوقت',
-                ),
+        _row(context, 'morning', 'أذكار الصباح'),
+        _row(context, 'evening', 'أذكار المساء'),
+      ],
+    ),
+  );
+
+  Widget _row(BuildContext context, String slot, String label) {
+    final store = Store.instance;
+    final at = store.azkarAt(slot);
+    final minute = int.tryParse(at);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(label),
+        DropdownButton<String>(
+          isExpanded: true,
+          value: minute == null ? at : 'clock',
+          items: [
+            for (final MapEntry(:key, :value) in azkarTimes[slot]!.entries)
+              DropdownMenuItem(value: key, child: Text(value)),
+            DropdownMenuItem(
+              value: 'clock',
+              child: Text(
+                minute == null
+                    ? 'بساعة معينة'
+                    : 'الساعة ${TimeOfDay(hour: minute ~/ 60, minute: minute % 60).format(context)}',
               ),
             ),
-            value: store.reminderOn(slot),
-            onChanged: (on) => _save(slot, on, store.reminderMinute(slot)),
-          ),
-        if (_refused)
-          const Text('الإشعارات مقفولة. افتحها من إعدادات الموبايل.'),
+            const DropdownMenuItem(value: 'off', child: Text('من غير تذكير')),
+          ],
+          onChanged: (v) async {
+            if (v == null) return;
+            var chosen = v;
+            if (v == 'clock') {
+              final from = minute ?? (slot == 'morning' ? 7 * 60 : 17 * 60);
+              final t = await showTimePicker(
+                context: context,
+                initialTime: TimeOfDay(hour: from ~/ 60, minute: from % 60),
+              );
+              if (t == null) return;
+              chosen = '${t.hour * 60 + t.minute}';
+            }
+            store.setAzkarAt(slot, chosen);
+            if (chosen != 'off') await Native.requestNotifications();
+          },
+        ),
       ],
     );
   }

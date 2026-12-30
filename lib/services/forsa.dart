@@ -51,6 +51,8 @@ List<String> titlesFor(DateTime now, {DateTime? fajr, DateTime? asr}) {
       : now.weekday;
   final evening = h >= 17 || h < 3;
   return [
+    if (h >= 3 && h < 12) 'أذكار الصباح',
+    if (h >= 15 && h < 21) 'أذكار المساء',
     if (justAfter(asr)) 'أربع قبل العصر',
     if (justAfter(fajr)) 'ركعتا الفجر',
     if (weekday == DateTime.friday && h >= 3 && h < 13) 'بكّر للجمعة',
