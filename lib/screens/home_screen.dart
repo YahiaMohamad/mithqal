@@ -11,6 +11,7 @@ import '../services/occasions.dart';
 import '../services/platform.dart';
 import '../services/store.dart';
 import '../services/updater.dart';
+import '../widgets/update_banner.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
 import 'forsa_screen.dart';
@@ -18,6 +19,8 @@ import 'habits_screen.dart';
 import 'reminders_sheet.dart';
 import 'niyyat_screen.dart';
 import 'prayer_screen.dart';
+import '../services/digits.dart';
+import '../widgets/top_bar.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.all});
@@ -72,36 +75,85 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: ValueListenableBuilder(
-          valueListenable: Store.revision,
-          builder: (context, _, _) => switch (_tab) {
-            0 => _now(context),
-            1 => _situations(context),
-            _ => _library(context),
-          },
-        ),
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) {
-          Insider.instance.count('tab_$i');
-          setState(() => _tab = i);
-        },
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.wb_twilight), label: 'دلوقتي'),
-          NavigationDestination(
-            icon: Icon(Icons.directions_walk),
-            label: 'داخل على إيه؟',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.auto_stories_outlined),
-            label: 'الفضائل',
-          ),
-        ],
+    final wide = MediaQuery.sizeOf(context).width >= 600;
+    // Each tab is kept, so it is found again where it was left.
+    final pages = ValueListenableBuilder(
+      valueListenable: Store.revision,
+      builder: (context, _, _) => IndexedStack(
+        index: _tab,
+        children: [_now(context), _situations(context), _library(context)],
       ),
     );
+    return PopScope(
+      canPop: _tab == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _tab = 0);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: switch (_tab) {
+            0 => const Wordmark(size: 32),
+            1 => const Text('داخل على إيه؟'),
+            _ => const Text('الفضائل'),
+          },
+          actions: [
+            const FeedbackButton(),
+            IconButton(
+              tooltip: 'الإعدادات',
+              onPressed: () => _openHabits(context),
+              icon: const Icon(Icons.settings_outlined),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: !wide
+              ? pages
+              : Row(
+                  children: [
+                    NavigationRail(
+                      selectedIndex: _tab,
+                      labelType: NavigationRailLabelType.all,
+                      onDestinationSelected: _go,
+                      destinations: [
+                        for (final (icon, selected, label) in _tabs)
+                          NavigationRailDestination(
+                            icon: Icon(icon),
+                            selectedIcon: Icon(selected),
+                            label: Text(label),
+                          ),
+                      ],
+                    ),
+                    Expanded(child: pages),
+                  ],
+                ),
+        ),
+        bottomNavigationBar: wide
+            ? null
+            : NavigationBar(
+                selectedIndex: _tab,
+                onDestinationSelected: _go,
+                destinations: [
+                  for (final (icon, selected, label) in _tabs)
+                    NavigationDestination(
+                      icon: Icon(icon),
+                      selectedIcon: Icon(selected),
+                      label: label,
+                    ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  static const _tabs = [
+    (Icons.wb_twilight_outlined, Icons.wb_twilight, 'دلوقتي'),
+    (Icons.explore_outlined, Icons.explore, 'المواقف'),
+    (Icons.auto_stories_outlined, Icons.auto_stories, 'الفضائل'),
+  ];
+
+  void _go(int i) {
+    Insider.instance.count('tab_$i');
+    setState(() => _tab = i);
   }
 
   Widget _heading(String text) => Padding(
@@ -143,18 +195,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        Row(
-          children: [
-            const Wordmark(size: 40),
-            const Spacer(),
-            IconButton(
-              tooltip: 'بياناتي وإعداداتي',
-              onPressed: () => _openHabits(context),
-              icon: const Icon(Icons.settings_outlined),
-            ),
-          ],
-        ),
-        const _UpdateBanner(),
+        const UpdateBanner(),
         const SizedBox(height: 8),
         SoftCard(
           radius: 24,
@@ -234,8 +275,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             children: [
               Row(
                 children: [
-                  Expanded(child: Text('أيام ورا بعض: ${store.streak}')),
-                  Text('ذرّات الشهر: $atoms'),
+                  Expanded(child: Text('أيام ورا بعض: ${ar(store.streak)}')),
+                  Text('ذرّات الشهر: ${ar(atoms)}'),
                 ],
               ),
               const SizedBox(height: 10),
@@ -303,7 +344,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void _openAfterPrayer(BuildContext context) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => Scaffold(
-        appBar: AppBar(),
+        appBar: AppBar(actions: const [FeedbackButton()]),
         body: SafeArea(child: PrayerView(all: widget.all)),
       ),
     ),
@@ -403,11 +444,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
-        const Text(
-          'داخل على إيه؟',
-          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 12),
         LayoutBuilder(
           builder: (context, box) => Wrap(
             spacing: 10,
@@ -483,7 +519,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         builder: (_) => TrackScreen(
           'situation',
           child: Scaffold(
-            appBar: AppBar(titleSpacing: 0, title: Text(name)),
+            appBar: AppBar(
+              titleSpacing: 0,
+              title: Text(name),
+              actions: const [FeedbackButton()],
+            ),
             body: ValueListenableBuilder(
               valueListenable: Store.revision,
               builder: (context, _, _) => ListView(
@@ -670,37 +710,3 @@ String plain(String s) => s
     .replaceAll(RegExp('[أإآ]'), 'ا')
     .replaceAll('ى', 'ي')
     .trim();
-
-class _UpdateBanner extends StatelessWidget {
-  const _UpdateBanner();
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Updater.instance,
-    builder: (context, _) {
-      final u = Updater.instance;
-      final (text, action, run) = switch (u.phase) {
-        UpdatePhase.none => ('', '', null),
-        UpdatePhase.available => ('فيه تحديث جديد', 'حدّث', u.download),
-        UpdatePhase.downloading => (
-          'بننزّل التحديث ${(u.progress * 100).round()}%',
-          '',
-          null,
-        ),
-        UpdatePhase.ready => ('التحديث جاهز', 'ثبّت', u.install),
-        UpdatePhase.failed => ('التحديث ما نزلش', 'جرّب تاني', u.download),
-        UpdatePhase.noSpace => ('مفيش مساحة كفاية', 'جرّب تاني', u.download),
-      };
-      if (text.isEmpty) return const SizedBox.shrink();
-      return SoftCard(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        child: Row(
-          children: [
-            Expanded(child: Text(text)),
-            if (run != null) TextButton(onPressed: run, child: Text(action)),
-          ],
-        ),
-      );
-    },
-  );
-}

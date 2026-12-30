@@ -5,6 +5,7 @@ import '../services/forsa.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
 import 'forsa_screen.dart';
+import '../services/digits.dart';
 
 /// (what to say, a line under it, how many times, title of its narration)
 const afterPrayer = <(String, String, int, String)>[
@@ -100,7 +101,7 @@ class _PrayerViewState extends State<PrayerView> {
                     backgroundColor: _counts[i] == total ? c.primary : c.soft,
                     foregroundColor: _counts[i] == total ? c.onPrimary : c.ink,
                     child: Text(
-                      _counts[i] == total ? '✓' : '${total - _counts[i]}',
+                      _counts[i] == total ? '✓' : ar(total - _counts[i]),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),

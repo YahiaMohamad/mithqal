@@ -14,23 +14,27 @@ object Pictures {
     private const val SIDE = 1280
     private const val LIMIT = 700_000
 
-    fun shrink(context: Context, uri: Uri): String? = runCatching {
-        var bitmap = decode(context, uri)
+    fun shrink(context: Context, uri: Uri): String? = runCatching { encode(decode(context, uri)) }.getOrNull()
+
+    /** A picture the app made itself, such as the screen being reported. */
+    fun shrink(png: ByteArray): String? =
+        runCatching { encode(BitmapFactory.decodeByteArray(png, 0, png.size)!!) }.getOrNull()
+
+    private fun encode(picture: Bitmap): String {
+        var bitmap = picture
         var quality = 75
         while (true) {
             val out = ByteArrayOutputStream()
             bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
             val text = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
-            if (text.length <= LIMIT) return@runCatching text
+            if (text.length <= LIMIT) return text
             if (quality > 45) {
                 quality -= 15
             } else {
                 bitmap = Bitmap.createScaledBitmap(bitmap, bitmap.width * 3 / 4, bitmap.height * 3 / 4, true)
             }
         }
-        @Suppress("UNREACHABLE_CODE")
-        null
-    }.getOrNull()
+    }
 
     private fun decode(context: Context, uri: Uri): Bitmap {
         if (Build.VERSION.SDK_INT >= 28) {

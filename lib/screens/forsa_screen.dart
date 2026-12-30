@@ -7,7 +7,7 @@ import '../services/share_image.dart';
 import '../services/store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
-import 'feedback_screen.dart';
+import '../widgets/top_bar.dart';
 
 void openForsa(BuildContext context, Forsa forsa) => Navigator.of(context).push(
   MaterialPageRoute<void>(
@@ -30,7 +30,11 @@ class ForsaScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Scaffold(
-      appBar: AppBar(titleSpacing: 0, title: Text(forsa.section)),
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: Text(forsa.section),
+        actions: const [FeedbackButton()],
+      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -83,15 +87,9 @@ class ForsaScreen extends StatelessWidget {
                         child: const Text('صورة'),
                       ),
                       TextButton(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => TrackScreen(
-                              'feedback',
-                              child: FeedbackScreen(
-                                initial: 'غلط في «${forsa.title}»: ',
-                              ),
-                            ),
-                          ),
+                        onPressed: () => openFeedback(
+                          context,
+                          initial: 'غلط في «${forsa.title}»: ',
                         ),
                         child: const Text('بلّغ عن غلط'),
                       ),

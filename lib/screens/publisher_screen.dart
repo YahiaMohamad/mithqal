@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
 
-import '../services/account.dart';
 import '../services/catalog.dart';
 import '../services/family.dart';
+import '../services/digits.dart';
 import '../services/insider.dart';
 import '../services/platform.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
 import '../widgets/catalog_image.dart';
-import 'feedback_screen.dart';
+import '../widgets/top_bar.dart';
 
 /// «عن الناشر»: who makes the app, and our other apps.
 class PublisherScreen extends StatefulWidget {
-  const PublisherScreen({super.key});
+  const PublisherScreen({super.key, this.title = 'تطبيقاتنا'});
+
+  /// «تطبيقاتنا» or «عن الناشر»: one page, cards first.
+  final String title;
 
   @override
   State<PublisherScreen> createState() => _PublisherScreenState();
@@ -29,7 +32,6 @@ class _PublisherScreenState extends State<PublisherScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    Account.instance.addListener(_refresh);
     _installer.addListener(_refresh);
     _load();
     _loadVersions();
@@ -38,7 +40,6 @@ class _PublisherScreenState extends State<PublisherScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    Account.instance.removeListener(_refresh);
     _installer.removeListener(_refresh);
     super.dispose();
   }
@@ -87,14 +88,19 @@ class _PublisherScreenState extends State<PublisherScreen>
   Widget build(BuildContext context) {
     final c = context.colors;
     final catalog = _catalog;
-    final account = Account.instance;
     return Scaffold(
-      appBar: AppBar(titleSpacing: 0, title: const Text('عن الناشر')),
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: Text(widget.title),
+        actions: const [FeedbackButton()],
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
           children: [
             if (catalog != null) ...[
+              for (final app in catalog.apps) _card(c, app),
+              const SizedBox(height: 14),
               Text(
                 catalog.publisher,
                 style: const TextStyle(
@@ -107,34 +113,11 @@ class _PublisherScreenState extends State<PublisherScreen>
                 catalog.about,
                 style: const TextStyle(fontSize: 16, height: 1.8),
               ),
-              const SizedBox(height: 14),
-              FilledButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        TrackScreen('feedback', child: const FeedbackScreen()),
-                  ),
-                ),
-                child: const Text('ابعت رأيك أو مشكلة'),
-              ),
               const SizedBox(height: 8),
               Text(
                 'بنعدّ أرقام استخدام ونوع الموبايل من غير أسماء ولا محتوى، عشان نحسّن التطبيق.',
                 style: TextStyle(fontSize: 12, color: c.muted),
               ),
-              if (account.ready) _account(c, account),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-                child: Text(
-                  'تطبيقاتنا التانية',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: c.muted,
-                  ),
-                ),
-              ),
-              for (final app in catalog.apps) _card(c, app),
             ],
             const SizedBox(height: 24),
             const Center(child: Wordmark(size: 48)),
@@ -142,7 +125,7 @@ class _PublisherScreenState extends State<PublisherScreen>
             const NameVerse(),
             const SizedBox(height: 12),
             Text(
-              'الفرص كلها شغالة من غير نت، ومن غير إعلانات.',
+              'الفرص كلها من غير إعلانات.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 14, color: c.muted),
             ),
@@ -151,41 +134,6 @@ class _PublisherScreenState extends State<PublisherScreen>
       ),
     );
   }
-
-  Widget _account(AppColors c, Account account) => Padding(
-    padding: const EdgeInsets.only(top: 14),
-    child: SoftCard(
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  account.signedIn ? account.email : 'انت مش داخل بحساب',
-                  style: const TextStyle(fontSize: 15),
-                ),
-              ),
-              TextButton(
-                onPressed: account.busy
-                    ? null
-                    : account.signedIn
-                    ? account.signOut
-                    : account.signIn,
-                child: Text(account.signedIn ? 'اخرج' : 'ادخل بجوجل'),
-              ),
-            ],
-          ),
-          if (account.error != null)
-            Text(
-              account.error!,
-              style: TextStyle(fontSize: 13, color: c.error),
-            ),
-        ],
-      ),
-    ),
-  );
 
   Widget _card(AppColors c, FamilyApp app) {
     return Padding(
@@ -263,7 +211,7 @@ class _PublisherScreenState extends State<PublisherScreen>
         FilledButton(
           style: style,
           onPressed: null,
-          child: Text('بينزّل… ${(progress * 100).floor()}٪'),
+          child: Text('بينزّل… ${ar((progress * 100).floor())}٪'),
         ),
       ];
     }

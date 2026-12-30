@@ -1,3 +1,8 @@
+import 'package:mithqal/theme/app_theme.dart';
+import 'package:mithqal/services/platform.dart';
+import 'package:mithqal/services/digits.dart';
+import 'package:mithqal/screens/feedback_screen.dart';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -356,11 +361,11 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
-      find.byTooltip('بياناتي وإعداداتي'),
+      find.byTooltip('الإعدادات'),
       -300,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.byTooltip('بياناتي وإعداداتي'));
+    await tester.tap(find.byTooltip('الإعدادات'));
     await tester.pumpAndSettle();
     expect(find.text('أماكني'), findsOneWidget);
     await shot(tester, 'habits');
@@ -389,16 +394,13 @@ void main() {
     await tester.tap(find.text('احفظ'));
     await tester.pumpAndSettle();
     expect(Lesson.parse(Store.instance.lessons.single).name, 'فقه');
-    await tester.scrollUntilVisible(
-      find.text('أذكار المساء'),
-      300,
-      scrollable: list,
-    );
+    await open(find.text('أذكار الصباح والمساء'));
+    expect(find.text('أذكار المساء'), findsOneWidget);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
     for (final (tab, name) in const [
-      ('داخل على إيه؟', 'situations'),
+      ('المواقف', 'situations'),
       ('الفضائل', 'library'),
     ]) {
       await tester.tap(find.text(tab).last);
@@ -409,6 +411,45 @@ void main() {
     await tester.pumpAndSettle();
     await shot(tester, 'forsa');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the screen is attached to feedback only when asked', (
+    tester,
+  ) async {
+    var shrunk = 0;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      Native.channel,
+      (call) async {
+        if (call.method != 'shrinkImage') return null;
+        shrunk++;
+        return base64Encode(call.arguments as Uint8List);
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        Native.channel,
+        null,
+      ),
+    );
+    final png = File('assets/brand/word.png').readAsBytesSync();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: FeedbackScreen(screen: png),
+      ),
+    );
+    expect(shrunk, 0);
+    await tester.tap(find.text('ضيف صورة الشاشة اللي كنت فيها'));
+    await tester.pumpAndSettle();
+    expect(shrunk, 1);
+    await tester.tap(find.byTooltip('شيل الصورة'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsNothing);
+  });
+
+  test('numbers in the interface are Arabic', () {
+    expect(ar(2030), '٢٠٣٠');
+    expect(ar('9:05 ص'), '٩:٠٥ ص');
   });
 }
 

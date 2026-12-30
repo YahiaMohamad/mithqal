@@ -11,6 +11,12 @@ import '../widgets/brand.dart';
 import 'about_screen.dart';
 import 'publisher_screen.dart';
 import 'reminders_sheet.dart';
+import '../services/account.dart';
+import '../services/digits.dart';
+import '../services/updater.dart';
+import '../widgets/top_bar.dart';
+import '../widgets/update_banner.dart';
+import 'explain_screen.dart';
 
 const _days = {
   6: 'السبت',
@@ -23,7 +29,7 @@ const _days = {
 };
 
 String _time(BuildContext context, int minute) =>
-    TimeOfDay(hour: minute ~/ 60, minute: minute % 60).format(context);
+    ar(TimeOfDay(hour: minute ~/ 60, minute: minute % 60).format(context));
 
 Future<int?> _pickTime(BuildContext context, int initial) async {
   final t = await showTimePicker(
@@ -50,6 +56,8 @@ class _HabitsScreenState extends State<HabitsScreen>
   bool _fine = false, _background = false, _busy = false;
   bool _battery = false;
   String? _note;
+  String _version = '';
+  String? _checked;
 
   Store get _store => Store.instance;
 
@@ -58,6 +66,9 @@ class _HabitsScreenState extends State<HabitsScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _refresh();
+    Native.versionName().then((v) {
+      if (mounted) setState(() => _version = v);
+    });
   }
 
   @override
@@ -162,7 +173,8 @@ class _HabitsScreenState extends State<HabitsScreen>
     final mosques = _places.where((p) => p.type == 'mosque').length;
     var name = 'البيت';
     if (type == 'mosque') {
-      name = await _askName('مسجد ${mosques + 1}') ?? 'مسجد ${mosques + 1}';
+      final next = 'مسجد ${ar(mosques + 1)}';
+      name = await _askName(next) ?? next;
       if (!mounted) return;
     }
     final place = Place(
@@ -322,47 +334,158 @@ class _HabitsScreenState extends State<HabitsScreen>
     },
   );
 
-  Widget _card(String title, String under, List<Widget> children) => Padding(
+  void _push(Widget screen) => Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => screen));
+
+  void _apps(String title) =>
+      _push(TrackScreen('publisher', child: PublisherScreen(title: title)));
+
+  /// The two things that are always first, side by side.
+  Widget _top() => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: SoftCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
+    child: IntrinsicHeight(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            title,
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-          ),
-          Text(
-            under,
-            style: TextStyle(fontSize: 13, color: context.colors.muted),
-          ),
-          const SizedBox(height: 8),
-          ...children,
+          for (final (i, (title, icon, go)) in [
+            (
+              'ابعت رأيك',
+              Icons.chat_bubble_outline,
+              () => openFeedback(context),
+            ),
+            ('تطبيقاتنا', Icons.apps, () => _apps('تطبيقاتنا')),
+          ].indexed) ...[
+            if (i > 0) const SizedBox(width: 12),
+            Expanded(
+              child: SoftCard(
+                onTap: go,
+                padding: const EdgeInsets.symmetric(
+                  vertical: 16,
+                  horizontal: 8,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon),
+                    const SizedBox(height: 6),
+                    Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     ),
   );
 
-  Widget _link(String title, IconData icon, Widget screen) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: SoftCard(
-      padding: const EdgeInsets.all(16),
-      onTap: () => Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => screen)),
-      child: Row(
-        children: [
-          Icon(icon),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+  /// A line that opens something: icon, title, and an arrow onwards.
+  Widget _line(
+    String title,
+    IconData icon,
+    VoidCallback onTap, {
+    String? under,
+  }) => ListTile(
+    leading: Icon(icon),
+    title: Text(title),
+    subtitle: under == null ? null : Text(under),
+    // Mirrored by itself, so it points onwards in Arabic.
+    trailing: const Icon(Icons.chevron_right_rounded),
+    onTap: onTap,
+  );
+
+  Widget _look() => SegmentedButton<String>(
+    showSelectedIcon: false,
+    segments: const [
+      ButtonSegment(value: 'system', label: Text('زي الموبايل')),
+      ButtonSegment(value: 'light', label: Text('فاتح')),
+      ButtonSegment(value: 'dark', label: Text('غامق')),
+    ],
+    selected: {_store.theme},
+    onSelectionChanged: (v) => _store.theme = v.first,
+  );
+
+  Widget _account() => ListenableBuilder(
+    listenable: Account.instance,
+    builder: (context, _) {
+      final account = Account.instance;
+      return SoftCard(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              account.signedIn
+                  ? account.email
+                  : 'عشان نقدر نرد عليك لو بعتلنا حاجة.',
+              style: TextStyle(fontSize: 14, color: context.colors.muted),
             ),
+            TextButton(
+              onPressed: account.busy
+                  ? null
+                  : account.signedIn
+                  ? account.signOut
+                  : account.signIn,
+              child: Text(
+                account.signedIn ? 'اخرج من الحساب' : 'ادخل بحساب جوجل',
+              ),
+            ),
+            if (account.error != null)
+              Text(
+                account.error!,
+                style: TextStyle(fontSize: 13, color: context.colors.error),
+              ),
+          ],
+        ),
+      );
+    },
+  );
+
+  Future<void> _checkUpdate() async {
+    setState(() => _checked = 'بنشوف…');
+    final result = await Updater.instance.check(force: true);
+    if (!mounted) return;
+    setState(
+      () => _checked = switch (result) {
+        CheckResult.available => null,
+        CheckResult.upToDate => 'معاك آخر إصدار',
+        CheckResult.offline => 'محتاج نت عشان نشوف التحديث. جرّب لما يكون فيه.',
+      },
+    );
+  }
+
+  Widget _app() => SoftCard(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Column(
+      children: [
+        _line(
+          'شوف لو فيه تحديث',
+          Icons.system_update_outlined,
+          _checkUpdate,
+          under: _checked ?? (_version.isEmpty ? null : 'الإصدار $_version'),
+        ),
+        ListenableBuilder(
+          listenable: Updater.instance,
+          builder: (context, _) => const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: UpdateBanner(),
           ),
-        ],
-      ),
+        ),
+        _line(
+          'اشرح لي التطبيق',
+          Icons.help_outline,
+          () => _push(const ExplainScreen()),
+        ),
+        _line('عن الناشر', Icons.info_outline, () => _apps('عن الناشر')),
+      ],
     ),
   );
 
@@ -377,12 +500,17 @@ class _HabitsScreenState extends State<HabitsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(titleSpacing: 0, title: const Text('بياناتي وإعداداتي')),
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: const Text('الإعدادات'),
+        actions: const [FeedbackButton()],
+      ),
       body: ValueListenableBuilder(
         valueListenable: Store.revision,
         builder: (context, _, _) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            _top(),
             _group('بياناتي (كلها اختيارية وبتفضل على موبايلك)'),
             _section('أنا', 'أخ ولا أخت، السن، وأهلي', Icons.person_outline, [
               const AboutForm(),
@@ -604,37 +732,55 @@ class _HabitsScreenState extends State<HabitsScreen>
                   (v) => _store.setNudge('kin', v),
                 ),
             ]),
-            _group('تذكيرات تانية'),
-            _card('الجمعة والصيام', 'اقفل اللي مش عايزه.', [
-              _ask2('الجمعة', 'الكهف الصبح، وآخر ساعة قبل المغرب.', 'friday'),
-              _ask2('الاثنين والخميس', 'من بالليل.', 'fastWeekly'),
-              _ask2(
-                'الأيام البيض وعرفة وعاشوراء',
-                'بالحساب الفلكي، اتأكد من الرؤية.',
-                'fastMonthly',
-              ),
-            ]),
-            _card('على مدار اليوم', 'مرة واحدة العصر: صدقة أو صلة أو ورد.', [
-              _switch(
-                'فكرني',
-                _store.nudge('daily'),
-                (v) => _store.setNudge('daily', v),
-              ),
-              if (_store.nudge('daily') && !Nudges.enabled(_store, _places))
-                const Text('بيشتغل مع أول تذكير تفعّله فوق.'),
-            ]),
-            _card('أذكار الصباح والمساء', 'تذكير تفتح بيه التطبيق.', [
-              const AzkarReminders(),
-            ]),
-            if (_store.showWeak case final weak?)
-              _card('المرويّات الضعيفة', 'ضعفها خفيف، وبتتعلّم بكلمة «رُوي».', [
-                _switch('اعرضها لي', weak, (on) => _store.showWeak = on),
-              ]),
-            _link(
-              'عن الناشر وتطبيقاتنا',
-              Icons.info_outline,
-              const TrackScreen('publisher', child: PublisherScreen()),
+            _group('التذكيرات'),
+            _section(
+              'الجمعة والصيام',
+              'اقفل اللي مش عايزه',
+              Icons.event_outlined,
+              [
+                _ask2('الجمعة', 'الكهف الصبح، وآخر ساعة قبل المغرب.', 'friday'),
+                _ask2('الاثنين والخميس', 'من بالليل.', 'fastWeekly'),
+                _ask2(
+                  'الأيام البيض وعرفة وعاشوراء',
+                  'بالحساب الفلكي، اتأكد من الرؤية.',
+                  'fastMonthly',
+                ),
+              ],
             ),
+            _section(
+              'على مدار اليوم',
+              'مرة واحدة العصر',
+              Icons.wb_sunny_outlined,
+              [
+                const Text('صدقة أو صلة أو ورد.'),
+                _switch(
+                  'فكرني',
+                  _store.nudge('daily'),
+                  (v) => _store.setNudge('daily', v),
+                ),
+                if (_store.nudge('daily') && !Nudges.enabled(_store, _places))
+                  const Text('بيشتغل مع أول تذكير تفعّله فوق.'),
+              ],
+            ),
+            _section(
+              'أذكار الصباح والمساء',
+              'تذكير تفتح بيه التطبيق',
+              Icons.auto_awesome_outlined,
+              [const AzkarReminders()],
+            ),
+            if (_store.showWeak case final weak?)
+              _section(
+                'المرويّات الضعيفة',
+                'ضعفها خفيف، وبتتعلّم بكلمة «رُوي»',
+                Icons.history_edu_outlined,
+                [_switch('اعرضها لي', weak, (on) => _store.showWeak = on)],
+              ),
+            _group('المظهر'),
+            _look(),
+            const SizedBox(height: 12),
+            if (Account.instance.ready) ...[_group('الحساب'), _account()],
+            _group('التطبيق'),
+            _app(),
           ],
         ),
       ),

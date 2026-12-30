@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../services/insider.dart';
 import '../widgets/brand.dart';
 import 'habits_screen.dart';
+import '../widgets/top_bar.dart';
 
 /// Intentions: work first (general, then an optional job), then the family.
 class NiyyatScreen extends StatelessWidget {
@@ -15,7 +16,11 @@ class NiyyatScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Scaffold(
-      appBar: AppBar(titleSpacing: 0, title: const Text('نياتك')),
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: const Text('نياتك'),
+        actions: const [FeedbackButton()],
+      ),
       body: ValueListenableBuilder(
         valueListenable: Store.revision,
         builder: (context, _, _) {

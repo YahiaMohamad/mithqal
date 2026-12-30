@@ -65,7 +65,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 child: Text(_choosing ? 'يلا نبدأ' : 'التالي'),
               ),
             ),
-            TextButton(onPressed: _finish, child: const Text('تخطّى')),
+            TextButton(onPressed: _finish, child: const Text('تخطّي')),
             const SizedBox(height: 8),
           ],
         ),
@@ -80,7 +80,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       const NameVerse(size: 24),
       const SizedBox(height: 32),
       Text(
-        'فرص أجر على حسب وقتك وحالك، وكل واحدة معاها حديثها ومصدره. من غير نت ومن غير إعلانات.',
+        'فرص أجر على حسب وقتك وحالك، وكل واحدة معاها حديثها ومصدره. ومن غير إعلانات.',
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: 18, height: 1.8, color: c.muted),
       ),

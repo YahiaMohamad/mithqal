@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/nudges.dart';
 import '../services/platform.dart';
 import '../services/store.dart';
+import '../services/digits.dart';
 
 /// The general morning and evening openers gave way to the adhkar reminders.
 Future<void> endOldOpeners() async {
@@ -61,7 +62,7 @@ class AzkarReminders extends StatelessWidget {
               child: Text(
                 minute == null
                     ? 'بساعة معينة'
-                    : 'الساعة ${TimeOfDay(hour: minute ~/ 60, minute: minute % 60).format(context)}',
+                    : 'الساعة ${ar(TimeOfDay(hour: minute ~/ 60, minute: minute % 60).format(context))}',
               ),
             ),
             const DropdownMenuItem(value: 'off', child: Text('من غير تذكير')),

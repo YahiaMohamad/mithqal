@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -9,9 +10,12 @@ import '../theme/app_theme.dart';
 
 /// «ابعت رأيك أو مشكلة». Anonymous unless the person adds an email.
 class FeedbackScreen extends StatefulWidget {
-  const FeedbackScreen({super.key, this.initial = ''});
+  const FeedbackScreen({super.key, this.initial = '', this.screen});
 
   final String initial;
+
+  /// The screen the person came from, kept in memory until they add it.
+  final Uint8List? screen;
 
   @override
   State<FeedbackScreen> createState() => _FeedbackScreenState();
@@ -22,7 +26,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   final _email = TextEditingController();
   String _type = 'problem';
   String _image = '';
-  bool _withEmail = false, _picking = false, _done = false, _failed = false;
+  bool _withEmail = false, _picking = false, _failed = false;
 
   @override
   void initState() {
@@ -47,6 +51,16 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     });
   }
 
+  Future<void> _addScreen() async {
+    setState(() => _picking = true);
+    final image = await Native.shrinkImage(widget.screen!);
+    if (!mounted) return;
+    setState(() {
+      _picking = false;
+      if (image != null) _image = image;
+    });
+  }
+
   void _send() {
     final account = Account.instance;
     final ok = Insider.instance.feedback(
@@ -57,10 +71,12 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           : _email.text.trim(),
       image: _image,
     );
-    setState(() {
-      _done = ok;
-      _failed = !ok;
-    });
+    if (!ok) return setState(() => _failed = true);
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('وصلنا، شكرًا')));
+    // Back to the screen, as it was left.
+    Navigator.of(context).pop();
   }
 
   @override
@@ -71,131 +87,110 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     return Scaffold(
       appBar: AppBar(titleSpacing: 0, title: const Text('ابعت رأيك أو مشكلة')),
       body: SafeArea(
-        child: _done
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        'وصلنا، شكرًا',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'لو مفيش نت دلوقتي، هتتبعت لوحدها أول ما يكون فيه.',
-                        textAlign: TextAlign.center,
-                        style: muted,
-                      ),
-                      const SizedBox(height: 24),
-                      FilledButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('تمام'),
-                      ),
-                    ],
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+          children: [
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final (value, label) in const [
+                  ('problem', 'مشكلة'),
+                  ('idea', 'اقتراح'),
+                ])
+                  ChoiceChip(
+                    label: Text(label),
+                    selected: _type == value,
+                    onSelected: (_) => setState(() => _type = value),
                   ),
-                ),
-              )
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final (value, label) in const [
-                        ('problem', 'مشكلة'),
-                        ('idea', 'اقتراح'),
-                      ])
-                        ChoiceChip(
-                          label: Text(label),
-                          selected: _type == value,
-                          onSelected: (_) => setState(() => _type = value),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _text,
-                    minLines: 4,
-                    maxLines: 10,
-                    maxLength: 4000,
-                    decoration: InputDecoration(
-                      border: const OutlineInputBorder(),
-                      counterText: '',
-                      hintText: _type == 'problem'
-                          ? 'إيه اللي حصل؟'
-                          : 'نفسك في إيه؟',
-                    ),
-                  ),
-                  if (_image.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _text,
+              minLines: 4,
+              maxLines: 10,
+              maxLength: 4000,
+              decoration: InputDecoration(
+                border: const OutlineInputBorder(),
+                counterText: '',
+                hintText: _type == 'problem' ? 'إيه اللي حصل؟' : 'نفسك في إيه؟',
+              ),
+            ),
+            if (_image.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Stack(
+                  alignment: AlignmentDirectional.topEnd,
+                  children: [
+                    Center(
                       child: Image.memory(
                         base64Decode(_image),
                         height: 220,
                         gaplessPlayback: true,
                       ),
                     ),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton(
-                      onPressed: _picking
-                          ? null
-                          : _image.isEmpty
-                          ? _pick
-                          : () => setState(() => _image = ''),
-                      child: Text(
-                        _image.isEmpty ? 'ضيف صورة شاشة' : 'شيل الصورة',
-                      ),
+                    IconButton.filledTonal(
+                      tooltip: 'شيل الصورة',
+                      icon: const Icon(Icons.close),
+                      onPressed: () => setState(() => _image = ''),
                     ),
-                  ),
-                  if (account.signedIn) ...[
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      value: _withEmail,
-                      onChanged: (v) => setState(() => _withEmail = v ?? false),
-                      title: Text(
-                        'ابعتها بإيميلي (${account.email}) عشان تردّوا عليا',
-                        style: const TextStyle(fontSize: 14),
-                      ),
-                    ),
-                    if (!_withEmail)
-                      Text(
-                        'من غير العلامة هتوصلنا من غير ما نعرف انت مين.',
-                        style: muted,
-                      ),
-                  ] else
-                    TextField(
-                      controller: _email,
-                      keyboardType: TextInputType.emailAddress,
-                      maxLength: 200,
-                      decoration: const InputDecoration(
-                        border: OutlineInputBorder(),
-                        counterText: '',
-                        labelText: 'إيميلك لو عايز نرد (اختياري)',
-                      ),
-                    ),
-                  const SizedBox(height: 20),
-                  FilledButton(
-                    onPressed: _text.text.trim().isEmpty ? null : _send,
-                    child: const Text('ابعت'),
-                  ),
-                  if (_failed)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Text(
-                        'مقدرناش نحفظ الرسالة. جرّب تاني.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 14, color: c.error),
-                      ),
-                    ),
-                ],
+                  ],
+                ),
+              )
+            else ...[
+              if (widget.screen != null)
+                TextButton(
+                  onPressed: _picking ? null : _addScreen,
+                  child: const Text('ضيف صورة الشاشة اللي كنت فيها'),
+                ),
+              TextButton(
+                onPressed: _picking ? null : _pick,
+                child: const Text('ضيف صورة من الموبايل'),
               ),
+            ],
+            if (account.signedIn) ...[
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _withEmail,
+                onChanged: (v) => setState(() => _withEmail = v ?? false),
+                title: Text(
+                  'ابعتها بإيميلي (${account.email}) عشان تردّوا عليا',
+                  style: const TextStyle(fontSize: 14),
+                ),
+              ),
+              if (!_withEmail)
+                Text(
+                  'من غير العلامة هتوصلنا من غير ما نعرف انت مين.',
+                  style: muted,
+                ),
+            ] else
+              TextField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                maxLength: 200,
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                  counterText: '',
+                  labelText: 'إيميلك لو عايز نرد (اختياري)',
+                ),
+              ),
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: _text.text.trim().isEmpty ? null : _send,
+              child: const Text('ابعت'),
+            ),
+            if (_failed)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  'مقدرناش نحفظ الرسالة. جرّب تاني.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 14, color: c.error),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

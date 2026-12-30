@@ -12,6 +12,7 @@ import 'services/nudges.dart';
 import 'services/store.dart';
 import 'services/updater.dart';
 import 'theme/app_theme.dart';
+import 'widgets/top_bar.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -90,19 +91,27 @@ class _MithqalAppState extends State<MithqalApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final all = _all;
-    return MaterialApp(
-      title: 'مِثقال',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      locale: const Locale('ar'),
-      supportedLocales: const [Locale('ar')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: Theme.of(context).appBarTheme.systemOverlayStyle!,
-        child: child!,
+    return ValueListenableBuilder(
+      valueListenable: Store.revision,
+      builder: (context, _, _) => MaterialApp(
+        title: 'مِثقال',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: switch (Store.instance.theme) {
+          'light' => ThemeMode.light,
+          'dark' => ThemeMode.dark,
+          _ => ThemeMode.system,
+        },
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+          value: Theme.of(context).appBarTheme.systemOverlayStyle!,
+          child: RepaintBoundary(key: screenKey, child: child),
+        ),
+        home: all == null ? const Scaffold() : _first(all),
       ),
-      home: all == null ? const Scaffold() : _first(all),
     );
   }
 }

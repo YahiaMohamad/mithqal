@@ -139,6 +139,11 @@ class MainActivity : FlutterActivity() {
                 runOnUiThread { result.success(id) }
             }
             "pickImage" -> pickImage(result)
+            "shrinkImage" -> thread {
+                val encoded = Pictures.shrink(call.arguments as ByteArray)
+                runOnUiThread { result.success(encoded) }
+            }
+            "versionName" -> result.success(packageManager.getPackageInfo(packageName, 0).versionName)
             "requestNotifications" -> requestNotifications(result)
             "locationState" -> result.success(locationState())
             "requestLocation" -> requestLocation(result, call.arguments == true)

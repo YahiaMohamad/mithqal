@@ -248,6 +248,13 @@ class Store {
     revision.value++;
   }
 
+  /// `system`, `light` or `dark`.
+  String get theme => _p.getString('theme') ?? 'system';
+  set theme(String v) {
+    _p.setString('theme', v);
+    revision.value++;
+  }
+
   bool get onboarded => _p.getBool('onboarded') ?? false;
   set onboarded(bool v) => _p.setBool('onboarded', v);
 
