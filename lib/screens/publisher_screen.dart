@@ -14,7 +14,7 @@ import '../widgets/top_bar.dart';
 class PublisherScreen extends StatefulWidget {
   const PublisherScreen({super.key, this.title = 'تطبيقاتنا'});
 
-  /// «تطبيقاتنا» or «عن الناشر»: one page, cards first.
+  /// «تطبيقاتنا» is the cards alone; «عن الناشر» introduces us, then the cards.
   final String title;
 
   @override
@@ -88,6 +88,7 @@ class _PublisherScreenState extends State<PublisherScreen>
   Widget build(BuildContext context) {
     final c = context.colors;
     final catalog = _catalog;
+    final about = widget.title == 'عن الناشر';
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
@@ -98,9 +99,7 @@ class _PublisherScreenState extends State<PublisherScreen>
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
           children: [
-            if (catalog != null) ...[
-              for (final app in catalog.apps) _card(c, app),
-              const SizedBox(height: 14),
+            if (about && catalog != null) ...[
               Text(
                 catalog.publisher,
                 style: const TextStyle(
@@ -113,22 +112,22 @@ class _PublisherScreenState extends State<PublisherScreen>
                 catalog.about,
                 style: const TextStyle(fontSize: 16, height: 1.8),
               ),
+              const SizedBox(height: 16),
+            ],
+            for (final app in catalog?.apps ?? const <FamilyApp>[])
+              _card(c, app),
+            if (about) ...[
+              const SizedBox(height: 24),
+              const Center(child: Wordmark(size: 48)),
               const SizedBox(height: 8),
+              const NameVerse(),
+              const SizedBox(height: 12),
               Text(
-                'بنعدّ أرقام استخدام ونوع الموبايل من غير أسماء ولا محتوى، عشان نحسّن التطبيق.',
-                style: TextStyle(fontSize: 12, color: c.muted),
+                'الفرص كلها من غير إعلانات.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, color: c.muted),
               ),
             ],
-            const SizedBox(height: 24),
-            const Center(child: Wordmark(size: 48)),
-            const SizedBox(height: 8),
-            const NameVerse(),
-            const SizedBox(height: 12),
-            Text(
-              'الفرص كلها من غير إعلانات.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: c.muted),
-            ),
           ],
         ),
       ),
