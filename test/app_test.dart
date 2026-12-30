@@ -211,7 +211,8 @@ void main() {
     final day = DateTime(2027, 1, 4);
     final adhans = adhansOn(day, store.prayerAt);
     expect(azkarMoment(store, day, 'fajr').isAfter(adhans[0]), isTrue);
-    expect(azkarMoment(store, day, 'sunrise').hour, inInclusiveRange(6, 8));
+    // Cairo's sunrise, whatever zone the test runs in.
+    expect(azkarMoment(store, day, 'sunrise').toUtc().hour, 5);
     store.setAzkarAt('morning', '${7 * 60}');
     store.setAzkarAt('evening', 'off');
     final events = buildEvents(store, null, now: day, days: 1);
