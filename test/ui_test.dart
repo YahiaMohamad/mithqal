@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mithqal/main.dart';
+import 'package:mithqal/services/nudges.dart';
 import 'package:mithqal/services/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -83,7 +84,50 @@ void main() {
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('فرصتك دلوقتي', findRichText: true), findsOneWidget);
+    expect(find.textContaining('فرصتك دلوقتي'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('pass over an offer, and tick the adhkar where they are', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    // Half an hour after the noon adhan, whatever zone the test runs in.
+    final noon = adhansOn(DateTime(2027, 1, 4), Store.instance.prayerAt)[1];
+    clock = () => noon.toLocal().add(const Duration(minutes: 30));
+    addTearDown(() => clock = DateTime.now);
+    Store.instance
+      ..onboarded = true
+      ..signInAsked = true;
+    rootBundle.clear();
+    await tester.pumpWidget(const MithqalApp());
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(seconds: 1)),
+    );
+    await tester.pumpAndSettle();
+
+    String top() => tester
+        .widgetList<Text>(find.byType(Text))
+        .map((t) => t.data ?? '')
+        .skipWhile((t) => !t.startsWith('فرصتك دلوقتي'))
+        .elementAt(1);
+    final first = top();
+    final other = find.text('مش متاحة دلوقتي، هات غيرها');
+    await tester.ensureVisible(other);
+    await tester.tap(other);
+    await tester.pumpAndSettle();
+    expect(top(), isNot(first));
+
+    final said = find.text('قلتها ✓');
+    await tester.ensureVisible(said.first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('أذكار بعد الصلاة'), findsOneWidget);
+    await tester.tap(said.first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('أذكار بعد الصلاة'), findsNothing);
+    expect(Store.instance.doneToday.single, startsWith('after:'));
     expect(tester.takeException(), isNull);
   });
 }

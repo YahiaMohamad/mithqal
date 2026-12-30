@@ -36,6 +36,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String _query = '';
   bool _inMosque = false;
 
+  /// Offers set aside for now; they come back once the rest had their turn.
+  final _passed = <String>{};
+
   @override
   void initState() {
     super.initState();
@@ -185,9 +188,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       for (final t in moment.titles) widget.all.firstWhere((f) => f.title == t),
     ].where((f) => !done.contains(f.id));
     final open = picks.where((f) => !done.contains(f.id)).toList();
-    final top =
-        due.firstOrNull ??
+    var top =
+        due.where((f) => !_passed.contains(f.id)).firstOrNull ??
         (open.isEmpty ? picks.first : open[store.turn % open.length]);
+    // Set aside: the next of what suits the hour, then of everything else.
+    if (_passed.contains(top.id)) {
+      final rest = [...open, ...widget.all.where((f) => !done.contains(f.id))];
+      top = rest.where((f) => !_passed.contains(f.id)).firstOrNull ?? top;
+    }
     final habits = [
       for (final id in store.habits) ...widget.all.where((f) => f.id == id),
     ];
@@ -245,15 +253,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 onPressed: () => markDone(top),
                 child: Text(done.contains(top.id) ? 'اتحسبت ✓' : 'عملتها'),
               ),
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: c.onHero),
+                onPressed: () => setState(() {
+                  _passed.add(top.id);
+                  // Everything was passed over: start the round again.
+                  if (widget.all.every(
+                    (f) => done.contains(f.id) || _passed.contains(f.id),
+                  )) {
+                    _passed.clear();
+                  }
+                }),
+                child: const Text('مش متاحة دلوقتي، هات غيرها'),
+              ),
             ],
           ),
         ),
         const SizedBox(height: 10),
-        if (moment.prayed case final prayed?) ...[
+        if (moment.prayed case final prayed?
+            when !done.contains('after:$prayed')) ...[
           _afterPrayerCard(context, prayed),
           const SizedBox(height: 10),
         ],
-        if (moment.adhkar case final time?) ...[
+        if (moment.adhkar case final time?
+            when !done.contains(_adhkar(time).id)) ...[
           _adhkarCard(context, time),
           const SizedBox(height: 10),
         ],
@@ -332,12 +355,34 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ),
   );
 
+  /// Counted right here by whoever knows them; the list is there if wanted.
   Widget _afterPrayerCard(BuildContext context, String prayed) => SoftCard(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.fromLTRB(8, 12, 16, 4),
     onTap: () => _openAfterPrayer(context),
-    child: Text(
-      'صليت $prayed؟ أذكار بعد الصلاة',
-      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'صليت $prayed؟ أذكار بعد الصلاة',
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+        ),
+        Wrap(
+          alignment: WrapAlignment.end,
+          children: [
+            TextButton(
+              onPressed: () => _openAfterPrayer(context),
+              child: const Text('اعرضها'),
+            ),
+            TextButton(
+              onPressed: () {
+                Insider.instance.count('forsa_done');
+                Store.instance.toggle('after:$prayed');
+              },
+              child: const Text('قلتها ✓'),
+            ),
+          ],
+        ),
+      ],
     ),
   );
 
@@ -350,6 +395,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ),
   );
 
+  Forsa _adhkar(String time) => widget.all.firstWhere(
+    (f) => f.title == (time == 'morning' ? 'أذكار الصباح' : 'أذكار المساء'),
+  );
+
   Widget _adhkarCard(BuildContext context, String time) => SoftCard(
     padding: const EdgeInsets.fromLTRB(8, 12, 16, 4),
     child: Column(
@@ -359,18 +408,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           time == 'morning' ? 'وقت أذكار الصباح' : 'وقت أذكار المساء',
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
         ),
-        Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: TextButton(
-            onPressed: () {
-              Insider.instance.count('family_tap');
-              Native.openApp(
-                'com.salahpath.app.azkar',
-                'https://github.com/YahiaMohamad/azkar/releases/latest',
-              );
-            },
-            child: const Text('اقراها في طمأنينة'),
-          ),
+        Wrap(
+          alignment: WrapAlignment.end,
+          children: [
+            TextButton(
+              onPressed: () {
+                Insider.instance.count('family_tap');
+                Native.openApp(
+                  'com.salahpath.app.azkar',
+                  'https://github.com/YahiaMohamad/azkar/releases/latest',
+                );
+              },
+              child: const Text('اقراها في طمأنينة'),
+            ),
+            TextButton(
+              onPressed: () => markDone(_adhkar(time)),
+              child: const Text('قلتها ✓'),
+            ),
+          ],
         ),
       ],
     ),
