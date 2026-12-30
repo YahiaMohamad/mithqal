@@ -78,10 +78,6 @@ class Native {
     required bool background,
   }) => _call<Map<dynamic, dynamic>>('requestLocation', background);
 
-  /// Android's own page for one kind of notification, to switch it off there.
-  static Future<void> channelSettings(String id) =>
-      _call('channelSettings', id);
-
   static Future<void> allowBattery() => _call('allowBattery');
 
   static Future<Map<dynamic, dynamic>?> currentLocation() =>

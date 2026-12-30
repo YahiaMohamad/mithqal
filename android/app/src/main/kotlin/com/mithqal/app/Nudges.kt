@@ -9,6 +9,10 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.google.android.gms.tasks.CancellationTokenSource
+import com.google.android.gms.location.Priority
+import android.os.Looper
+import android.os.Handler
 import android.content.pm.PackageManager
 import android.location.Location
 import android.os.Build
@@ -43,7 +47,7 @@ object Nudges {
         p.edit().putString("plan", plan).apply()
         ForsaWidget.draw(context)
         schedule(context)
-        PlaceService.sync(context)
+        scheduleWatch(context)
     }
 
     fun savePlaces(context: Context, places: String) {
@@ -134,7 +138,7 @@ object Nudges {
      * Adding an id again replaces it.
      */
     fun watch(context: Context) {
-        PlaceService.sync(context)
+        scheduleWatch(context)
         val list = JSONArray(places(context))
         if (list.length() == 0 || !hasLocation(context) || !hasBackground(context)) return
         // Two circles a place: a wide one to greet on the way in, and a tight
@@ -272,7 +276,7 @@ object Nudges {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    private const val WINDOW = "mithqal.WINDOW"
+    const val WINDOW = "mithqal.WINDOW"
     private const val LINGER = 30 * MINUTE
 
     private fun windows(context: Context): List<Pair<Long, Long>> {
@@ -294,15 +298,21 @@ object Nudges {
         return windows(context).any { now >= it.first && now < it.second + linger }
     }
 
-    /** One alarm for the next moment a window opens or closes. */
+    private const val LOOK_EVERY = 3 * MINUTE
+
+    /**
+     * One alarm for the next look at where we are: a few minutes ahead inside a
+     * window, else when the next one opens. No service, so no standing notice.
+     */
     fun scheduleWatch(context: Context) {
         val pending = broadcast(context, WINDOW, 302)
         alarms(context).cancel(pending)
         val now = System.currentTimeMillis()
-        val next = windows(context)
-            .flatMap { listOf(it.first, it.second, it.second + LINGER) }
-            .filter { it > now }
-            .minOrNull() ?: return
+        val next = if (wantsLive(context)) {
+            now + LOOK_EVERY
+        } else {
+            windows(context).map { it.first }.filter { it > now }.minOrNull() ?: return
+        }
         val alarms = alarms(context)
         if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
             alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending)
@@ -311,14 +321,37 @@ object Nudges {
         }
     }
 
-    fun handle(context: Context, intent: Intent) {
+    /** Looks once, if it is a time worth looking, and books the next look. */
+    private fun look(context: Context, done: () -> Unit) {
+        scheduleWatch(context)
+        if (!wantsLive(context)) return done()
+        try {
+            val stop = CancellationTokenSource()
+            // A receiver has about ten seconds; give the fix most of them.
+            Handler(Looper.getMainLooper()).postDelayed({ stop.cancel() }, 8000)
+            LocationServices.getFusedLocationProviderClient(context)
+                .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, stop.token)
+                .addOnCompleteListener {
+                    if (it.isSuccessful) it.result?.let { here -> check(context, here, silent = false) }
+                    done()
+                }
+        } catch (_: SecurityException) {
+            done()
+        }
+    }
+
+    fun handle(context: Context, intent: Intent, done: () -> Unit = {}) {
+        if (intent.action == WINDOW) return look(context, done)
+        // The standing notice of 0.5 and 0.6 is gone, and so is its kind.
+        if (Build.VERSION.SDK_INT >= 26) {
+            context.getSystemService(NotificationManager::class.java).deleteNotificationChannel("places")
+        }
         when (intent.action) {
             FIRE -> {
                 fire(context)
-                PlaceService.sync(context) // In case the phone closed it.
+                scheduleWatch(context) // In case the phone dropped it.
             }
             GEOFENCE -> moved(context, intent)
-            WINDOW -> PlaceService.sync(context)
             DISMISS -> context.getSystemService(NotificationManager::class.java)
                 .cancel(intent.getIntExtra("id", 0))
             else -> {
@@ -335,5 +368,13 @@ object Nudges {
 }
 
 class NudgeReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = Nudges.handle(context, intent)
+    override fun onReceive(context: Context, intent: Intent) {
+        // A look at the location finishes after onReceive returns.
+        if (intent.action == Nudges.WINDOW) {
+            val pending = goAsync()
+            Nudges.handle(context, intent) { pending.finish() }
+        } else {
+            Nudges.handle(context, intent)
+        }
+    }
 }

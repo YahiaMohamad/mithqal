@@ -12,9 +12,7 @@
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
   <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
-  <!-- To watch the places while the app is closed, with a quiet notice. -->
-  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+  <!-- So a battery saver does not drop the looks at the places. -->
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
   <queries>
     <package android:name="com.salahpath.app.adhan"/>
@@ -29,10 +27,6 @@
       android:dataExtractionRules="@xml/data_extraction_rules"
       android:name="${applicationName}"
       android:icon="@mipmap/ic_launcher">
-    <service
-        android:name=".PlaceService"
-        android:exported="false"
-        android:foregroundServiceType="location"/>
     <receiver
         android:name=".ForsaWidget"
         android:label="@string/widget_heading"

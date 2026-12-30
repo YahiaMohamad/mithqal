@@ -438,16 +438,11 @@ class _HabitsScreenState extends State<HabitsScreen>
                   contentPadding: EdgeInsets.zero,
                   title: const Text('متابعة في أوقات الصلاة'),
                   subtitle: const Text(
-                    'يتابع مكانك حوالين الأذان وأول وآخر شغلك بس. الإشعار الثابت بيظهر في الوقت ده.',
+                    'يبص على مكانك كل كام دقيقة حوالين الأذان وأول وآخر شغلك، من غير إشعار ثابت.',
                   ),
                   value: _store.nudge('live'),
                   onChanged: (v) => _store.setNudge('live', v),
                 ),
-                if (_store.nudge('live'))
-                  TextButton(
-                    onPressed: () => Native.channelSettings('places'),
-                    child: const Text('اخفي الإشعار الثابت'),
-                  ),
                 if (!_battery)
                   OutlinedButton(
                     onPressed: Native.allowBattery,
