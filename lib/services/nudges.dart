@@ -8,6 +8,7 @@ import 'moment.dart';
 import 'niyyat.dart';
 import 'platform.dart';
 import 'store.dart';
+import 'khushu.dart';
 
 /// A saved home or mosque. Kept on the phone only.
 class Place {
@@ -229,17 +230,23 @@ List<Map<String, Object>> buildEvents(
       for (var p = 0; p < 5; p++) {
         final adhan = five[p].toLocal();
         final friday = p == 1 && day.weekday == DateTime.friday;
+        final steps = khushuNow(store);
+        final step = steps.isEmpty
+            ? ''
+            : '\nخطوتك للخشوع: ${steps[(n + p) % steps.length]}';
         add(adhan.add(const Duration(minutes: 2)), {
           'kind': 'adhan',
           'until': adhan
               .add(Duration(minutes: iqamaAfter[p]))
               .millisecondsSinceEpoch,
           'title': 'أذّن ${prayerNames[p]}',
-          'body': !man
-              ? _prayOnTime
-              : friday
-              ? _friday
-              : _goToPray[(n + p) % _goToPray.length],
+          'body':
+              (!man
+                  ? _prayOnTime
+                  : friday
+                  ? _friday
+                  : _goToPray[(n + p) % _goToPray.length]) +
+              step,
           'away': _askNow,
         });
       }

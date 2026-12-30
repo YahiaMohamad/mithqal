@@ -21,6 +21,8 @@ import 'niyyat_screen.dart';
 import 'prayer_screen.dart';
 import '../services/digits.dart';
 import '../widgets/top_bar.dart';
+import '../services/khushu.dart';
+import 'khushu_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.all});
@@ -36,8 +38,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String _query = '';
   bool _inMosque = false;
 
-  /// Offers set aside for now; they come back once the rest had their turn.
-  final _passed = <String>{};
+  /// How far the card was swiped, and which way it last went.
+  int _at = 0, _way = 1;
 
   @override
   void initState() {
@@ -188,14 +190,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       for (final t in moment.titles) widget.all.firstWhere((f) => f.title == t),
     ].where((f) => !done.contains(f.id));
     final open = picks.where((f) => !done.contains(f.id)).toList();
-    var top =
-        due.where((f) => !_passed.contains(f.id)).firstOrNull ??
+    final first =
+        due.firstOrNull ??
         (open.isEmpty ? picks.first : open[store.turn % open.length]);
-    // Set aside: the next of what suits the hour, then of everything else.
-    if (_passed.contains(top.id)) {
-      final rest = [...open, ...widget.all.where((f) => !done.contains(f.id))];
-      top = rest.where((f) => !_passed.contains(f.id)).firstOrNull ?? top;
-    }
+    // What the card swipes through: the moment's, the hour's, then the rest.
+    final line = <String, Forsa>{
+      for (final f in [first, ...due, ...open]) f.id: f,
+      for (final f in widget.all)
+        if (!done.contains(f.id)) f.id: f,
+    }.values.toList();
+    final top = line[_at % line.length];
     final habits = [
       for (final id in store.habits) ...widget.all.where((f) => f.id == id),
     ];
@@ -205,68 +209,94 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       children: [
         const UpdateBanner(),
         const SizedBox(height: 8),
-        SoftCard(
-          radius: 24,
-          color: c.hero,
-          onTap: () => openForsa(context, top),
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                moment.label.isEmpty
-                    ? 'فرصتك دلوقتي'
-                    : 'فرصتك دلوقتي · ${moment.label}',
-                style: TextStyle(fontSize: 13, color: c.accent),
+        GestureDetector(
+          // As pages turn in Arabic: to the right for the next.
+          onHorizontalDragEnd: (d) {
+            final speed = d.primaryVelocity ?? 0;
+            if (speed == 0) return;
+            setState(() {
+              _way = speed > 0 ? 1 : -1;
+              _at += _way;
+            });
+          },
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              transitionBuilder: (child, a) => SlideTransition(
+                position: Tween(
+                  begin: Offset(
+                    (child.key == ValueKey(top.id) ? -1.0 : 1.0) * _way,
+                    0,
+                  ),
+                  end: Offset.zero,
+                ).animate(a),
+                child: child,
               ),
-              Text(
-                top.title,
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: c.onHero,
+              child: SoftCard(
+                key: ValueKey(top.id),
+                radius: 24,
+                color: c.hero,
+                onTap: () => openForsa(context, top),
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      moment.label.isEmpty
+                          ? 'فرصتك دلوقتي'
+                          : 'فرصتك دلوقتي · ${moment.label}',
+                      style: TextStyle(fontSize: 13, color: c.accent),
+                    ),
+                    Text(
+                      top.title,
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        color: c.onHero,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      top.text,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: kReadFont,
+                        fontSize: 22,
+                        height: 1.9,
+                        color: c.onHero,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      top.reference,
+                      style: TextStyle(fontSize: 13, color: c.onHero),
+                    ),
+                    const SizedBox(height: 14),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: c.accent,
+                        foregroundColor: c.onAccent,
+                      ),
+                      onPressed: () => markDone(top),
+                      child: Text(
+                        done.contains(top.id) ? 'اتحسبت ✓' : 'عملتها',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'اسحب على الجنب لغيرها',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: c.onHero.withValues(alpha: .7),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                top.text,
-                maxLines: 4,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: kReadFont,
-                  fontSize: 22,
-                  height: 1.9,
-                  color: c.onHero,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                top.reference,
-                style: TextStyle(fontSize: 13, color: c.onHero),
-              ),
-              const SizedBox(height: 14),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: c.accent,
-                  foregroundColor: c.onAccent,
-                ),
-                onPressed: () => markDone(top),
-                child: Text(done.contains(top.id) ? 'اتحسبت ✓' : 'عملتها'),
-              ),
-              TextButton(
-                style: TextButton.styleFrom(foregroundColor: c.onHero),
-                onPressed: () => setState(() {
-                  _passed.add(top.id);
-                  // Everything was passed over: start the round again.
-                  if (widget.all.every(
-                    (f) => done.contains(f.id) || _passed.contains(f.id),
-                  )) {
-                    _passed.clear();
-                  }
-                }),
-                child: const Text('مش متاحة دلوقتي، هات غيرها'),
-              ),
-            ],
+            ),
           ),
         ),
         const SizedBox(height: 10),
@@ -280,6 +310,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           _adhkarCard(context, time),
           const SizedBox(height: 10),
         ],
+        if (_atPrayer(now)) _khushuCard(context),
         // The work intention belongs to the working hours, once they are known.
         if (store.workAt == null || atWork(store, now)) const _NiyyaCard(),
         if (kinOfWeek(store.kin, now) case final kin?) _kinCard(context, kin),
@@ -322,6 +353,57 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ),
       ],
+    );
+  }
+
+  /// From a quarter hour before the adhan until the iqama.
+  bool _atPrayer(DateTime now) {
+    final adhans = adhansOn(now, Store.instance.prayerAt);
+    for (var p = 0; p < 5; p++) {
+      if (now.isAfter(adhans[p].subtract(const Duration(minutes: 15))) &&
+          now.isBefore(adhans[p].add(Duration(minutes: iqamaAfter[p])))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void _openKhushu(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => const TrackScreen('khushu', child: KhushuScreen()),
+    ),
+  );
+
+  Widget _khushuCard(BuildContext context) {
+    final steps = khushuNow(Store.instance);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SoftCard(
+        padding: const EdgeInsets.all(16),
+        onTap: () => _openKhushu(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              steps.isEmpty ? 'عايز تخشع أكتر في صلاتك؟' : 'للصلاة دي',
+              style: TextStyle(fontSize: 13, color: context.colors.muted),
+            ),
+            if (steps.isEmpty)
+              const Text(
+                'اختار خطوة وابدأ بيها',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+              ),
+            for (final s in steps)
+              Text(
+                s,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -524,6 +606,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ),
                       Text(
                         'أذكار بعدها',
+                        style: TextStyle(fontSize: 12, color: c.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: (box.maxWidth - 10) / 2,
+                child: SoftCard(
+                  color: c.soft,
+                  onTap: () => _openKhushu(context),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 20,
+                    horizontal: 8,
+                  ),
+                  child: Column(
+                    children: [
+                      const Text(
+                        'أخشع في صلاتي',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        'خطوة خطوة',
                         style: TextStyle(fontSize: 12, color: c.muted),
                       ),
                     ],

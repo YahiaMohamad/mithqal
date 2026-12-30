@@ -248,6 +248,19 @@ class Store {
     revision.value++;
   }
 
+  /// Chosen steps of the long goal, and the person's own.
+  Set<String> get khushu => (_p.getStringList('khushu') ?? const []).toSet();
+  set khushu(Set<String> v) {
+    _p.setStringList('khushu', v.toList());
+    revision.value++;
+  }
+
+  List<String> get khushuOwn => _p.getStringList('khushu_own') ?? const [];
+  set khushuOwn(List<String> v) {
+    _p.setStringList('khushu_own', v);
+    revision.value++;
+  }
+
   /// `system`, `light` or `dark`.
   String get theme => _p.getString('theme') ?? 'system';
   set theme(String v) {

@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mithqal/screens/khushu_screen.dart';
+import 'package:mithqal/services/khushu.dart';
+import 'package:mithqal/theme/app_theme.dart';
 import 'package:mithqal/main.dart';
 import 'package:mithqal/services/nudges.dart';
 import 'package:mithqal/services/store.dart';
@@ -114,11 +117,13 @@ void main() {
         .skipWhile((t) => !t.startsWith('فرصتك دلوقتي'))
         .elementAt(1);
     final first = top();
-    final other = find.text('مش متاحة دلوقتي، هات غيرها');
-    await tester.ensureVisible(other);
-    await tester.tap(other);
+    final hero = find.text('عملتها');
+    await tester.fling(hero, const Offset(300, 0), 1000);
     await tester.pumpAndSettle();
     expect(top(), isNot(first));
+    await tester.fling(hero, const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(top(), first);
 
     final said = find.text('قلتها ✓');
     await tester.ensureVisible(said.first);
@@ -128,6 +133,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('أذكار بعد الصلاة'), findsNothing);
     expect(Store.instance.doneToday.single, startsWith('after:'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('choose khushu steps and write one', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(theme: AppTheme.light, home: const KhushuScreen()),
+    );
+    await tester.tap(find.text('ردد ورا المؤذن'));
+    await tester.scrollUntilVisible(
+      find.byType(TextField),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(find.byType(TextField), 'أقفل الإشعارات');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(khushuNow(Store.instance), ['ردد ورا المؤذن', 'أقفل الإشعارات']);
     expect(tester.takeException(), isNull);
   });
 }
