@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../screens/publisher_screen.dart';
 import '../services/catalog.dart';
+import '../services/content.dart';
 import '../services/digits.dart';
 import '../services/forsa.dart';
 import '../services/insider.dart';
@@ -205,6 +206,11 @@ class _HomeFooterState extends State<HomeFooter> with WidgetsBindingObserver {
     ),
   );
 
+  String get _line {
+    final said = Content.current?.footer ?? '';
+    return said.isEmpty ? 'فلا تحقرنّ عملًا صغيرًا' : said;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -215,10 +221,7 @@ class _HomeFooterState extends State<HomeFooter> with WidgetsBindingObserver {
           const Wordmark(size: 44),
           const SizedBox(height: 8),
           const NameVerse(),
-          Text(
-            'فلا تحقرنّ عملًا صغيرًا',
-            style: TextStyle(fontSize: 13, color: c.muted),
-          ),
+          Text(_line, style: TextStyle(fontSize: 13, color: c.muted)),
           const SizedBox(height: 24),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,

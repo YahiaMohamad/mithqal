@@ -69,6 +69,7 @@ class Content {
     this.times,
     this.mosque, [
     this.intro = const [],
+    this.footer = '',
   ]);
 
   final Map<String, Passage> messages;
@@ -91,6 +92,9 @@ class Content {
   /// The words of the introduction, (title, text): the welcome line first, then
   /// a pair per page. Empty or short keeps the ones written in the app.
   final List<(String, String)> intro;
+
+  /// The line under the name verse on the home screen.
+  final String footer;
 
   static List<(String, String)> _intro(dynamic v) {
     try {
@@ -151,6 +155,7 @@ class Content {
         (j['times'] as Map<String, dynamic>).cast<String, String>(),
         keys(j['mosque']),
         _intro(j['intro']),
+        j['footer'] is String ? j['footer'] as String : '',
       );
     } catch (_) {
       return null;
