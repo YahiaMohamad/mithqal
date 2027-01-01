@@ -134,9 +134,9 @@ const jobNiyyat = [
     'teacher',
     'تدريس',
     Niyya(
-      'أعلّم الناس الخير',
-      'إن الله وملائكته وأهل السموات والأرضين حتى النملة في جحرها وحتى الحوت ليصلون على معلم الناس الخير',
-      'الترمذي 2685',
+      'أعلّم عشان يطلع مننا ناس قوية تنفع أهلها وبلدها',
+      _strong,
+      'مسلم 2664',
     ),
   ),
   (
@@ -345,7 +345,10 @@ const studyNiyyat = [
 ];
 
 /// Words once picked that have since been reworded.
-const renamedNiyyat = {'ما يدخلش عليا غير الحلال': 'ما أدخّلش بيتي غير الحلال'};
+const renamedNiyyat = {
+  'ما يدخلش عليا غير الحلال': 'ما أدخّلش بيتي غير الحلال',
+  'أعلّم الناس الخير': 'أعلّم عشان يطلع مننا ناس قوية تنفع أهلها وبلدها',
+};
 
 /// The ready work intentions that can fit this person. Only what they told us
 /// removes or rewrites one; an unanswered question assumes nothing.
