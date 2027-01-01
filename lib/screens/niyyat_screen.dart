@@ -40,6 +40,15 @@ class NiyyatScreen extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              OutlinedButton.icon(
+                onPressed: () => showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  builder: (_) => const _AddNiyya(),
+                ),
+                icon: const Icon(Icons.add),
+                label: const Text('اكتب نية بتاعتك'),
+              ),
               TextButton(
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
@@ -211,4 +220,74 @@ class NiyyatScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Free text, and what it is for.
+class _AddNiyya extends StatefulWidget {
+  const _AddNiyya();
+
+  @override
+  State<_AddNiyya> createState() => _AddNiyyaState();
+}
+
+class _AddNiyyaState extends State<_AddNiyya> {
+  final _text = TextEditingController();
+  String _occasion = 'work';
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final text = _text.text.trim();
+    if (text.isEmpty) return;
+    Store.instance.ownNiyyat = [
+      ...Store.instance.ownNiyyat,
+      OwnNiyya(text, _occasion).encode(),
+    ];
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(
+      16,
+      20,
+      16,
+      16 + MediaQuery.viewInsetsOf(context).bottom,
+    ),
+    child: SafeArea(
+      top: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _text,
+            autofocus: true,
+            maxLength: 120,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _save(),
+            decoration: const InputDecoration(hintText: 'نيتي إني…'),
+          ),
+          Wrap(
+            spacing: 8,
+            children: [
+              // Stepping out has its ready ones only.
+              for (final (key, label) in occasions.where((o) => o.$1 != 'out'))
+                ChoiceChip(
+                  label: Text(label),
+                  selected: _occasion == key,
+                  onSelected: (_) => setState(() => _occasion = key),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: _save, child: const Text('احفظها')),
+        ],
+      ),
+    ),
+  );
 }
