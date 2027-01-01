@@ -127,4 +127,10 @@ jobs:
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           TAG=$(printf '%s' "$MESSAGE" | head -1 | grep -oE 'test-[0-9]+')
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest
+          # The public copy drops the "trial" name: same APK, clean version and title.
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p latest.json
+          jq '.versionName |= sub(" \\(تجربة [0-9]+\\)$"; "")' latest.json > clean.json
+          mv clean.json latest.json
+          VER=$(jq -r .versionName latest.json)
+          gh release upload "$TAG" latest.json --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "مِثقال $VER" --prerelease=false --latest
