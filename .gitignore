@@ -16,3 +16,4 @@ key.properties
 
 # Screenshots made locally with SHOTS=1
 test/shots/
+test/failures/
