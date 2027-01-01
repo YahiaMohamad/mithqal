@@ -456,7 +456,7 @@ class _HabitsScreenState extends State<HabitsScreen>
     setState(
       () => _checked = switch (result) {
         CheckResult.available => null,
-        CheckResult.upToDate => 'معاك آخر إصدار',
+        CheckResult.upToDate => 'انت على أحدث نسخة ✓',
         CheckResult.offline => 'محتاج نت عشان نشوف التحديث. جرّب لما يكون فيه.',
       },
     );
@@ -471,6 +471,18 @@ class _HabitsScreenState extends State<HabitsScreen>
           Icons.system_update_outlined,
           _checkUpdate,
           under: _checked ?? (_version.isEmpty ? null : 'الإصدار $_version'),
+        ),
+        ValueListenableBuilder(
+          valueListenable: Store.revision,
+          builder: (context, _, _) => SwitchListTile(
+            title: const Text('النسخ التجريبية'),
+            subtitle: const Text('تجيلك التحديثات الصغيرة قبل الناس'),
+            value: Store.instance.beta,
+            onChanged: (on) {
+              Updater.instance.setBeta(on);
+              _checkUpdate();
+            },
+          ),
         ),
         ListenableBuilder(
           listenable: Updater.instance,

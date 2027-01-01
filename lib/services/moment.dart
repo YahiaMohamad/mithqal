@@ -102,3 +102,48 @@ Moment momentAt(
     adhkar: adhkar,
   );
 }
+
+/// The parts of the day [now] falls in: T last third, A between adhan and
+/// iqama, F after fajr, D forenoon, Z noon, S asr, M maghrib, I night,
+/// P just after a prayer, J Friday.
+Set<String> slotsAt(
+  DateTime now,
+  List<DateTime> adhans,
+  DateTime sunrise,
+  List<int> iqama,
+) {
+  final third = lastThird(
+    adhans[3].subtract(const Duration(days: 1)),
+    adhans[0],
+  );
+  final forenoon = sunrise.add(const Duration(minutes: 20));
+  final String part;
+  if (now.isBefore(third)) {
+    part = 'I';
+  } else if (now.isBefore(adhans[0])) {
+    part = 'T';
+  } else if (now.isBefore(forenoon)) {
+    part = 'F';
+  } else if (now.isBefore(adhans[1])) {
+    part = 'D';
+  } else if (now.isBefore(adhans[2])) {
+    part = 'Z';
+  } else if (now.isBefore(adhans[3])) {
+    part = 'S';
+  } else if (now.isBefore(adhans[4])) {
+    part = 'M';
+  } else {
+    part = 'I';
+  }
+  final out = {part};
+  for (var p = 0; p < 5; p++) {
+    final iq = adhans[p].add(Duration(minutes: iqama[p]));
+    if (!now.isBefore(adhans[p]) && now.isBefore(iq)) out.add('A');
+    if (!now.isBefore(iq) &&
+        now.isBefore(iq.add(const Duration(minutes: 40)))) {
+      out.add('P');
+    }
+  }
+  if (now.weekday == DateTime.friday) out.add('J');
+  return out;
+}

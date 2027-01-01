@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../services/content.dart';
 import '../services/forsa.dart';
 import '../services/insider.dart';
 import '../services/moment.dart';
@@ -222,7 +223,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       iqamaAfter,
       inMosque: _inMosque,
     );
-    final picks = pickNow(widget.all, now, done);
+    // Only what was approved for this part of the day.
+    final adhans = adhansOn(now, store.prayerAt);
+    final slots = slotsAt(
+      now,
+      adhans,
+      anchorOn(now, store.prayerAt, 'sunrise'),
+      iqamaAfter,
+    );
+    final times = Content.current?.times ?? const <String, String>{};
+    final timely = [
+      for (final f in widget.all)
+        if (slots.any((s) => (times[f.title] ?? '').contains(s))) f,
+    ];
+    final picks = timely.isEmpty ? pickNow(widget.all, now, done) : timely;
     // The moment's own first; otherwise take turns among what suits the hour.
     final due = [
       for (final t in moment.titles) widget.all.firstWhere((f) => f.title == t),
@@ -231,11 +245,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final first =
         due.firstOrNull ??
         (open.isEmpty ? picks.first : open[store.turn % open.length]);
-    // What the card swipes through: the moment's, the hour's, then the rest.
+    // What the card swipes through: the moment's, then the hour's.
     final line = <String, Forsa>{
       for (final f in [first, ...due, ...open]) f.id: f,
-      for (final f in widget.all)
-        if (!done.contains(f.id)) f.id: f,
     }.values.toList();
     final top = line[_at % line.length];
     final habits = [

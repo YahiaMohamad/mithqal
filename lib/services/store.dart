@@ -240,7 +240,8 @@ class Store {
   }
 
   /// `places`, `adhan` or `daily`; on until switched off.
-  bool nudge(String name) => _p.getBool('nudge_$name') ?? true;
+  /// The end-of-time reminder is only for who asks for it.
+  bool nudge(String name) => _p.getBool('nudge_$name') ?? name != 'salat';
   void setNudge(String name, bool on) {
     _p.setBool('nudge_$name', on);
     revision.value++;
@@ -339,6 +340,10 @@ class Store {
   String? get knownRelease => _p.getString('knownRelease');
   set knownRelease(String? v) =>
       v == null ? _p.remove('knownRelease') : _p.setString('knownRelease', v);
+
+  /// Also take the builds that are still being tried. Off until asked for.
+  bool get beta => _p.getBool('beta') ?? false;
+  set beta(bool v) => _setBool('beta', v);
   int get ranVersion => _p.getInt('ranVersion') ?? 0;
   set ranVersion(int v) => _p.setInt('ranVersion', v);
   int get updateHiddenUntil => _p.getInt('updateHidden') ?? 0;

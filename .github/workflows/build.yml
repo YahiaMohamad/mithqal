@@ -94,11 +94,37 @@ jobs:
           gh release create "$TAG" mithqal.apk latest.json --target "$GITHUB_SHA" --latest \
             --title "مِثقال $VER" --notes-file release-notes.txt
 
+      # A test build goes to those who switched trial builds on: they read
+      # latest.json from the fixed pre-release called "beta".
       - name: Publish a test build
         if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'test:')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "test-$GITHUB_RUN_NUMBER" mithqal.apk --target "$GITHUB_SHA" \
+          TAG="test-$GITHUB_RUN_NUMBER"
+          VER=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
+          jq -n --argjson code $((100 + GITHUB_RUN_NUMBER)) --arg name "$VER (تجربة $GITHUB_RUN_NUMBER)" \
+            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/mithqal.apk" \
+            --arg sha "$(sha256sum mithqal.apk | cut -d' ' -f1)" \
+            --arg notes "$(cat release-notes.txt)" \
+            --argjson size "$(stat -c %s mithqal.apk)" \
+            '{versionCode:$code, versionName:$name, apkUrl:$url, sha256:$sha, notes_ar:$notes, sizeBytes:$size}' > latest.json
+          gh release create "$TAG" mithqal.apk latest.json --target "$GITHUB_SHA" \
             --prerelease --latest=false --title "نسخة تجربة $GITHUB_RUN_NUMBER" \
-            --notes "للتجربة بس، مش للناس."
+            --notes-file release-notes.txt
+          gh release view beta >/dev/null 2>&1 || gh release create beta --target "$GITHUB_SHA" \
+            --prerelease --latest=false --title "التجريبية" --notes "ملف النسخة التجريبية الحالية."
+          gh release upload beta latest.json --clobber
+
+  # "promote: test-N" gives everyone the very build that was tried.
+  promote:
+    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'promote:')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Make the tried build the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          TAG=$(printf '%s' "$MESSAGE" | head -1 | grep -oE 'test-[0-9]+')
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest

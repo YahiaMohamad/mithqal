@@ -296,6 +296,8 @@ void main() {
   test('a prayer marked as prayed is not asked about', () async {
     final store = Store.instance;
     final now = DateTime(2027, 1, 5, 1);
+    expect(store.nudge('salat'), isFalse);
+    store.setNudge('salat', true);
     int asks() => buildEvents(
       store,
       null,
@@ -305,6 +307,22 @@ void main() {
     final before = asks();
     await store.togglePrayed(DateTime(2027, 1, 5), 2);
     expect(asks(), before - 1);
+  });
+
+  test('the home card keeps to the time of day', () {
+    final day = DateTime(2027, 1, 5);
+    final adhans = adhansOn(day, Store.instance.prayerAt);
+    final sunrise = anchorOn(day, Store.instance.prayerAt, 'sunrise');
+    final night = slotsAt(DateTime(2027, 1, 5, 1), adhans, sunrise, iqamaAfter);
+    expect(night.contains('D'), isFalse);
+    expect(
+      slotsAt(DateTime(2027, 1, 5, 10), adhans, sunrise, iqamaAfter),
+      contains('D'),
+    );
+    final times = Content.current!.times;
+    expect(times['صلاة الضحى'], 'D');
+    final titles = {for (final f in all) f.title};
+    expect(titles.containsAll(times.keys), isTrue);
   });
 
   test('search ignores harakat', () {

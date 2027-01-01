@@ -49,6 +49,9 @@ class Release {
   }
 }
 
+const betaJson =
+    'https://github.com/YahiaMohamad/mithqal/releases/download/beta/latest.json';
+
 enum CheckResult { available, upToDate, offline }
 
 enum UpdatePhase { none, available, downloading, ready, failed, noSpace }
@@ -77,7 +80,17 @@ class Updater extends ChangeNotifier {
     var reached = true;
     if (force ||
         now - store.lastUpdateCheck > const Duration(hours: 1).inMilliseconds) {
-      final fetched = await _fetch('$releasesPage/download/latest.json');
+      var fetched = await _fetch('$releasesPage/download/latest.json');
+      if (store.beta) {
+        // Whichever is newer of the release and the build being tried.
+        final trial = await _fetch(betaJson);
+        if (trial != null &&
+            (fetched == null ||
+                Release.parse(trial)!.versionCode >
+                    Release.parse(fetched)!.versionCode)) {
+          fetched = trial;
+        }
+      }
       reached = fetched != null;
       if (fetched != null) {
         store.lastUpdateCheck = now;
@@ -127,6 +140,17 @@ class Updater extends ChangeNotifier {
     } finally {
       client.close(force: true);
     }
+  }
+
+  /// Joining or leaving the trial builds: what was known no longer holds.
+  void setBeta(bool on) {
+    Store.instance
+      ..beta = on
+      ..knownRelease = null
+      ..lastUpdateCheck = 0
+      ..updateHiddenUntil = 0;
+    release = null;
+    _set(UpdatePhase.none);
   }
 
   void later() {
