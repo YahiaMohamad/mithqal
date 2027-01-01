@@ -174,6 +174,10 @@ class Store {
 
   bool get student => job == 'student';
 
+  /// `remote`, `onsite` or `both`; null until answered.
+  String? get workPlace => _p.getString('workPlace');
+  set workPlace(String? v) => _setString('workPlace', v);
+
   /// Intentions the person wrote, as JSON strings.
   List<String> get ownNiyyat => _p.getStringList('ownNiyyat') ?? const [];
   set ownNiyyat(List<String> v) {

@@ -346,6 +346,22 @@ List<Map<String, Object>> buildEvents(
       // night shift ends on the next day.
       var end = store.workEnd ?? work;
       if (end < work) end += 24 * 60;
+      // Whoever goes out to work is also met on the way there.
+      if (store.workPlace == 'onsite' || store.workPlace == 'both') {
+        final niyya = todayNiyya(
+          store.myNiyyat,
+          store.ownNiyyat,
+          day: n,
+          work: store.readyWorkNiyyat,
+        );
+        add(clockAt(work).subtract(const Duration(minutes: 20)), {
+          'kind': 'work',
+          'title': 'وانت في الطريق',
+          'body': niyya == null
+              ? 'جهّز نيتك قبل ما توصل.'
+              : 'نيتك: ${niyya.text}',
+        });
+      }
       for (var m = work, k = 0; m <= end; m += 150, k++) {
         final niyya = todayNiyya(
           store.myNiyyat,

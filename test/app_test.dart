@@ -296,6 +296,19 @@ void main() {
     expect(Content.parse(broken)!.intro, isEmpty);
   });
 
+  test('whoever goes out to work is met on the way', () {
+    final store = Store.instance
+      ..workAt = 9 * 60
+      ..workEnd = 17 * 60
+      ..workPlace = 'onsite';
+    final on = buildEvents(store, null, now: DateTime(2027, 1, 2, 5));
+    expect(on.where((e) => e['title'] == 'وانت في الطريق'), isNotEmpty);
+    store
+      ..workAt = null
+      ..workEnd = null
+      ..workPlace = null;
+  });
+
   test('a student gets study intentions; a sister no wife-seeking one', () {
     expect(workNiyyat(student: true), studyNiyyat);
     expect(

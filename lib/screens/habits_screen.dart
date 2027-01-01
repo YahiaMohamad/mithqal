@@ -657,6 +657,27 @@ class _HabitsScreenState extends State<HabitsScreen>
                 ],
               ),
               const SizedBox(height: 8),
+              Text(
+                _store.student
+                    ? 'دراستك من البيت ولا بتنزل؟'
+                    : 'شغلك من البيت ولا بتنزل؟',
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final (key, label) in const [
+                    ('remote', 'من البيت'),
+                    ('onsite', 'بنزل'),
+                    ('both', 'الاتنين'),
+                  ])
+                    ChoiceChip(
+                      label: Text(label),
+                      selected: _store.workPlace == key,
+                      onSelected: (on) => _store.workPlace = on ? key : null,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
               Text(_store.student ? 'أيام دراستك' : 'أيام شغلك'),
               Wrap(
                 spacing: 6,
