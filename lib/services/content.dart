@@ -23,6 +23,9 @@ class Passage {
   final String title, who, text, ref;
   final List<(String, String)> more;
 
+  String get shareText =>
+      '$title\n\n${who.isEmpty ? '' : '$who: '}«$text»\n$ref\n\nمن تطبيق مِثقال';
+
   Passage titled(String t) => Passage(t, who, text, ref, more);
 
   Map<String, Object> toJson() => {

@@ -211,6 +211,18 @@ void main() {
       if (Platform.environment.containsKey('SHOTS')) {
         File('/tmp/sh/picture.png').writeAsBytesSync(png);
       }
+      final card = await passagePicture(
+        const Passage(
+          'يوم الجمعة',
+          'قال رسول الله ﷺ',
+          'إِنَّ مِنْ أَفْضَلِ أَيَّامِكُمْ يَوْمَ الْجُمُعَةِ',
+          'أبو داود 1047 · صحيح',
+          [],
+        ),
+      );
+      if (Platform.environment.containsKey('SHOTS')) {
+        File('/tmp/sh/card.png').writeAsBytesSync(card);
+      }
     });
   });
 
