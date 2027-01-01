@@ -863,7 +863,7 @@ class _NiyyaCardState extends State<_NiyyaCard> {
     final store = Store.instance;
     final ready = [
       ...store.readyWorkNiyyat,
-      for (final (_, _, n) in jobNiyyat) n,
+      for (final (key, _, _) in jobNiyyat) ...niyyatOfJob(key),
     ];
     return [
       for (final raw in store.ownNiyyat)

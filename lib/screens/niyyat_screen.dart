@@ -25,7 +25,6 @@ class NiyyatScreen extends StatelessWidget {
         valueListenable: Store.revision,
         builder: (context, _, _) {
           final job = Store.instance.job;
-          final own = niyyaOfJob(job);
           final store = Store.instance;
           final family = [
             if (store.married) ...[
@@ -68,7 +67,7 @@ class NiyyatScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               ..._mine(context, 'work'),
-              if (own != null) _card(context, own, pick: true),
+              for (final n in niyyatOfJob(job)) _card(context, n, pick: true),
               for (final n in store.readyWorkNiyyat)
                 _card(context, n, pick: true),
               const SizedBox(height: 24),
