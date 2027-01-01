@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:adhan/adhan.dart';
 
+import 'content.dart';
 import 'forsa.dart';
 import 'occasions.dart';
 import 'moment.dart';
@@ -60,18 +61,6 @@ const placeMessages = <String, Say>{
     '«اللهم إني أسألك من فضلك». (مسلم 713)',
   ),
 };
-
-const _goToPray = [
-  '«من غدا إلى المسجد أو راح، أعد الله له نزله من الجنة كلما غدا أو راح». (البخاري 662)',
-  'انزل بدري: «ولو يعلمون ما في التهجير لاستبقوا إليه». (البخاري 615)',
-  'كل خطوة للمسجد يا تحط خطيئة يا ترفع درجة. (مسلم 666)',
-];
-const _prayOnTime =
-    '«أي العمل أحب إلى الله؟ قال: الصلاة على وقتها». (البخاري 527)';
-const _askNow =
-    'ادعي دلوقتي: «لا يُرد الدعاء بين الأذان والإقامة». (أبو داود 521)';
-const _friday =
-    'النهارده الجمعة: اغتسل وروح بدري، الملائكة بتكتب الأول فالأول. (البخاري 881)';
 
 const sleepSays = <Say>[
   ('قبل ما تنام', 'اتوضى ونام على جنبك اليمين. (البخاري 6311)'),
@@ -145,6 +134,36 @@ List<DateTime> adhansOn(DateTime day, (double, double) at) {
   ];
 }
 
+/// When each of the day's five stops being on time. Isha is given two hours.
+List<DateTime> prayerEnds(DateTime day, (double, double) at) {
+  final five = adhansOn(day, at);
+  return [
+    anchorOn(day, at, 'sunrise'),
+    five[2],
+    five[3],
+    five[4],
+    five[4].add(const Duration(hours: 2, minutes: 30)),
+  ];
+}
+
+/// The moment one of [anchors] falls on [day].
+DateTime anchorOn(DateTime day, (double, double) at, String anchor) {
+  if (anchor == 'sunrise') {
+    return PrayerTimes(
+      Coordinates(at.$1, at.$2),
+      DateComponents.from(day),
+      CalculationMethod.egyptian.getParameters(),
+    ).sunrise.toLocal();
+  }
+  return adhansOn(day, at)[const {
+    'fajr': 0,
+    'dhuhr': 1,
+    'asr': 2,
+    'maghrib': 3,
+    'isha': 4,
+  }[anchor]!];
+}
+
 /// A lesson the person added: weekly, reminded an hour before.
 /// Lessons are often set by a prayer, not a clock. In the order of the day.
 const lessonAfter = {
@@ -214,6 +233,7 @@ List<Map<String, Object>> buildEvents(
     DateTime clockAt(int minute) =>
         DateTime(day.year, day.month, day.day, minute ~/ 60, minute % 60);
 
+    final said = <String>{};
     if (at != null && store.nudge('adhan')) {
       final times = PrayerTimes(
         Coordinates(at.lat, at.lng),
@@ -227,28 +247,81 @@ List<Map<String, Object>> buildEvents(
         times.maghrib,
         times.isha,
       ];
-      for (var p = 0; p < 5; p++) {
+      final content = Content.current;
+      for (var p = 0; p < 5 && content != null; p++) {
         final adhan = five[p].toLocal();
-        final friday = p == 1 && day.weekday == DateTime.friday;
+        // Fridays have their own advice at noon; the turns move by day, so
+        // two prayers of one day do not say the same.
+        final keys = man ? content.prayers[p] : content.women;
+        var pick = keys[(n + p) % keys.length];
+        for (var k = 1; k < keys.length && said.contains(pick); k++) {
+          pick = keys[(n + p + k) % keys.length];
+        }
+        said.add(pick);
         final steps = khushuNow(store);
         final step = steps.isEmpty
             ? ''
             : '\nخطوتك للخشوع: ${steps[(n + p) % steps.length]}';
+        final passage = content.messages[pick]!;
         add(adhan.add(const Duration(minutes: 2)), {
           'kind': 'adhan',
           'until': adhan
               .add(Duration(minutes: iqamaAfter[p]))
               .millisecondsSinceEpoch,
-          'title': 'أذّن ${prayerNames[p]}',
-          'body':
-              (!man
-                  ? _prayOnTime
-                  : friday
-                  ? _friday
-                  : _goToPray[(n + p) % _goToPray.length]) +
-              step,
-          'away': _askNow,
+          'title': 'أذّن ${prayerNames[p]}: ${passage.title}',
+          'body': '${passage.text}\n${passage.ref}$step',
+          'card': json.encode(
+            Passage(passage.title, passage.who, passage.text, passage.ref, [
+              ...passage.more,
+              ('${content.dua.title}: بين الأذان والإقامة', content.dua.text),
+            ]),
+          ),
+          // Already at the mosque: only the time of the prayer being answered.
+          'mosqueTitle': content.dua.title,
+          'mosque': '${content.dua.text}\n${content.dua.ref}',
+          'mosqueCard': json.encode(content.dua),
         });
+      }
+    }
+    // Before a prayer's time runs out, for whoever has not marked it.
+    final content = Content.current;
+    if (content != null && store.nudge('salat')) {
+      final prayed = store.prayed(day);
+      for (final (p, end) in prayerEnds(
+        day,
+        at == null ? store.prayerAt : (at.lat, at.lng),
+      ).indexed) {
+        if (prayed.contains(p)) continue;
+        add(end.subtract(Duration(minutes: p == 0 ? 20 : 30)), {
+          'kind': 'salat',
+          'title': p == 4
+              ? 'صلّيت العشاء؟'
+              : 'وقت ${prayerNames[p]} على وشك الخروج',
+          'body': '${content.salat.text}\n${content.salat.ref}',
+          'card': json.encode(content.salat),
+        });
+      }
+    }
+    if (content != null && store.nudge('tips')) {
+      for (final tip in content.tips) {
+        if (tip.days.isNotEmpty && !tip.days.contains(day.weekday)) continue;
+        // Friday's switch covers its advice.
+        if (tip.days.isNotEmpty && !store.reminds('friday')) continue;
+        final say = tip.sayTo(store.gender);
+        if (say.isEmpty) continue;
+        add(
+          anchorOn(
+            day,
+            store.prayerAt,
+            tip.anchor,
+          ).add(Duration(minutes: tip.offset)),
+          {
+            'kind': 'tip',
+            'title': say,
+            'body': tip.body.text,
+            'card': json.encode(tip.body.titled(say)),
+          },
+        );
       }
     }
     final sleep = store.sleepAt;
@@ -331,19 +404,6 @@ List<Map<String, Object>> buildEvents(
         'title': 'بدأ التلت الأخير من الليل',
         'body':
             '«من يدعوني فأستجيب له، من يسألني فأعطيه، من يستغفرني فأغفر له». (البخاري 1145)',
-      });
-    }
-    if (store.reminds('friday') && day.weekday == DateTime.friday) {
-      add(clockAt(9 * 60), {
-        'kind': 'friday',
-        'title': 'يوم الجمعة: الكهف والصلاة على النبي ﷺ',
-        'body':
-            '«من قرأ سورة الكهف في يوم الجمعة أضاء له من النور ما بين الجمعتين». (صحيح الجامع 6470)',
-      });
-      add(adhansOn(day, store.prayerAt)[3].subtract(const Duration(hours: 1)), {
-        'kind': 'friday',
-        'title': 'آخر ساعة في الجمعة، ادعُ',
-        'body': '«فالتمسوها آخر ساعة بعد العصر». (أبو داود 1048)',
       });
     }
     // The evening before, in time to mean it and to wake for suhur.
@@ -554,6 +614,7 @@ class Nudges {
 
   /// Rebuilds the plan and hands it to Android.
   static Future<void> sync() async {
+    if (Content.current == null) await Content.load();
     final store = Store.instance;
     final all = await places();
     final at =

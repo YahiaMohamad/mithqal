@@ -29,6 +29,7 @@ import java.security.MessageDigest
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var launchCategory: Int? = null
+    private var launchCard: String? = null
     private var permissionResult: MethodChannel.Result? = null
     private val account by lazy { Account(this) }
     private var imageResult: MethodChannel.Result? = null
@@ -70,6 +71,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         launchCategory = category(intent)
+        launchCard = card(intent)
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mithqal/native")
         channel?.setMethodCallHandler(::handle)
     }
@@ -77,6 +79,13 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         category(intent)?.let { channel?.invokeMethod("openCategory", it) }
+        card(intent)?.let { channel?.invokeMethod("openCard", it) }
+    }
+
+    /** What a tapped reminder said. */
+    private fun card(intent: Intent?): String? {
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+        return intent.getStringExtra("card").also { intent.removeExtra("card") }
     }
 
     /** Shortcuts pass the extra as text, the widget and reminders as a number. */
@@ -91,6 +100,7 @@ class MainActivity : FlutterActivity() {
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "takeLaunchCard" -> result.success(launchCard.also { launchCard = null })
             "takeLaunchCategory" -> result.success(launchCategory.also { launchCategory = null })
             "keepScreenOn" -> {
                 val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON

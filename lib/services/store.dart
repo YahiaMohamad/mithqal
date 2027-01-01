@@ -65,13 +65,40 @@ class Store {
 
   /// Deeds marked since the first of this month.
   int get monthAtoms {
-    final today = dayOf();
+    // The calendar's month: on the first, before dawn, it starts empty.
+    final today = clock();
     var n = 0;
     for (var d = 1; d <= today.day; d++) {
       n += doneOn(DateTime.utc(today.year, today.month, d)).length;
     }
     return n;
   }
+
+  /// The last content file read from the network, and when.
+  String? get content => _p.getString('content');
+  set content(String? v) {
+    v == null ? _p.remove('content') : _p.setString('content', v);
+  }
+
+  int get lastContentCheck => _p.getInt('contentCheck') ?? 0;
+  set lastContentCheck(int v) => _p.setInt('contentCheck', v);
+
+  /// The prayers (0 fajr … 4 isha) marked as prayed on a calendar day.
+  Set<int> prayed(DateTime day) =>
+      (_p.getStringList('prayed_${_calendar(day)}') ?? const [])
+          .map(int.parse)
+          .toSet();
+  Future<void> togglePrayed(DateTime day, int prayer) async {
+    final set = prayed(day);
+    if (!set.remove(prayer)) set.add(prayer);
+    await _p.setStringList('prayed_${_calendar(day)}', [
+      for (final p in set) '$p',
+    ]);
+    revision.value++;
+  }
+
+  static String _calendar(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   List<String> get habits => _p.getStringList('habits') ?? const [];
   set habits(List<String> v) {

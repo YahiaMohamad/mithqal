@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mithqal/main.dart';
 import 'package:mithqal/screens/home_screen.dart';
 import 'package:mithqal/screens/prayer_screen.dart';
+import 'package:mithqal/services/content.dart';
 import 'package:mithqal/services/share_image.dart';
 import 'package:mithqal/services/occasions.dart';
 import 'package:mithqal/services/forsa.dart';
@@ -44,6 +45,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await Store.load();
     clock = DateTime.now;
+    Content.current = Content.parse(
+      File('assets/data/content.json').readAsStringSync(),
+    );
   });
 
   test('every referenced title exists', () {
@@ -187,7 +191,10 @@ void main() {
     expect(Nudges.enabled(store, const []), isTrue);
     store.setReminds('friday', true);
     final events = buildEvents(store, null, now: now, days: 1);
-    expect(events.where((e) => e['kind'] == 'friday'), hasLength(2));
+    int friday(List<Map<String, Object>> list) => list
+        .where((e) => e['kind'] == 'tip' && e['title'] != 'وقت الاستغفار')
+        .length;
+    expect(friday(events), greaterThan(3));
     store.setReminds('friday', false);
     final widget = widgetTimeline(all, store, now, days: 2);
     expect(widget.first['t'], now.millisecondsSinceEpoch);
@@ -280,6 +287,26 @@ void main() {
     );
   });
 
+  test('a bad content file changes nothing', () {
+    expect(Content.parse('{}'), isNull);
+    final raw = File('assets/data/content.json').readAsStringSync();
+    expect(Content.parse(raw.replaceFirst('"bashir",', '"gone",')), isNull);
+  });
+
+  test('a prayer marked as prayed is not asked about', () async {
+    final store = Store.instance;
+    final now = DateTime(2027, 1, 5, 1);
+    int asks() => buildEvents(
+      store,
+      null,
+      now: now,
+      days: 1,
+    ).where((e) => e['kind'] == 'salat').length;
+    final before = asks();
+    await store.togglePrayed(DateTime(2027, 1, 5), 2);
+    expect(asks(), before - 1);
+  });
+
   test('search ignores harakat', () {
     expect(plain('الأَعْمَالُ'), 'الاعمال');
   });
@@ -301,6 +328,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('فرصتك دلوقتي'), findsOneWidget);
     await shot(tester, 'now');
+    await tester.scrollUntilVisible(
+      find.text('يلا'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.ensureVisible(find.text('يلا'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('يلا'));
@@ -318,6 +350,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(Store.instance.doneToday, isNotEmpty);
 
+    await tester.scrollUntilVisible(
+      find.text('نيتك في الشغل إيه؟'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.ensureVisible(find.text('نيتك في الشغل إيه؟'));
     await tester.tap(find.text('نيتك في الشغل إيه؟'));
     await tester.pumpAndSettle();

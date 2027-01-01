@@ -15,6 +15,7 @@ class Native {
     }
   }
 
+  static Future<String?> takeLaunchCard() => _call<String>('takeLaunchCard');
   static Future<int?> takeLaunchCategory() => _call<int>('takeLaunchCategory');
   static Future<void> keepScreenOn(bool on) => _call('keepScreenOn', on);
   static Future<void> share(String text) => _call('share', text);

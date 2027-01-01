@@ -173,6 +173,44 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ),
   );
 
+  /// The day's five, for the person's own eyes: a mark stops that prayer's
+  /// last call.
+  Widget _salatRow(BuildContext context, DateTime now) {
+    final store = Store.instance;
+    // Before dawn it is still last night's isha that may be unmarked.
+    final early = now.isBefore(adhansOn(now, store.prayerAt)[0]);
+    final day = early ? DateTime(now.year, now.month, now.day - 1) : now;
+    final prayed = store.prayed(day);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SoftCard(
+        color: context.colors.soft,
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('صلاتك اليوم'),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (var p = 0; p < 5; p++)
+                  FilterChip(
+                    showCheckmark: false,
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    label: Text(prayerNames[p]),
+                    selected: prayed.contains(p),
+                    onSelected: (_) => store.togglePrayed(day, p),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _now(BuildContext context) {
     final c = context.colors;
     final store = Store.instance;
@@ -310,9 +348,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           _adhkarCard(context, time),
           const SizedBox(height: 10),
         ],
+        if (store.nudge('salat')) _salatRow(context, now),
         if (_atPrayer(now)) _khushuCard(context),
-        // The work intention belongs to the working hours, once they are known.
-        if (store.workAt == null || atWork(store, now)) const _NiyyaCard(),
+        // Always here, so the intentions can be found at any hour.
+        const _NiyyaCard(),
         if (kinOfWeek(store.kin, now) case final kin?) _kinCard(context, kin),
         ..._setup(context),
         if (picks.length > 1) _heading('وكمان في الوقت ده'),

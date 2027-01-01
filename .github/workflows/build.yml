@@ -2,6 +2,8 @@ name: build
 
 # Every push is tested and built. A release reaches phones only when the commit
 # message starts with "release:", with the notes taken from release-notes.txt.
+# "test:" makes a pre-release to try by hand: the app and the family catalogue
+# only ever look at the latest release, so nobody is offered it.
 on:
   push:
   workflow_dispatch:
@@ -91,3 +93,12 @@ jobs:
             '{versionCode:$code, versionName:$name, apkUrl:$url, sha256:$sha, notes_ar:$notes, sizeBytes:$size}' > latest.json
           gh release create "$TAG" mithqal.apk latest.json --target "$GITHUB_SHA" --latest \
             --title "مِثقال $VER" --notes-file release-notes.txt
+
+      - name: Publish a test build
+        if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'test:')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "test-$GITHUB_RUN_NUMBER" mithqal.apk --target "$GITHUB_SHA" \
+            --prerelease --latest=false --title "نسخة تجربة $GITHUB_RUN_NUMBER" \
+            --notes "للتجربة بس، مش للناس."

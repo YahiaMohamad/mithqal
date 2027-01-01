@@ -1,11 +1,16 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
+import 'screens/passage_screen.dart';
 import 'screens/signin_screen.dart';
 import 'services/account.dart';
+import 'services/content.dart';
+import 'services/platform.dart';
 import 'services/forsa.dart';
 import 'services/insider.dart';
 import 'services/nudges.dart';
@@ -34,16 +39,41 @@ class MithqalApp extends StatefulWidget {
 
 class _MithqalAppState extends State<MithqalApp> with WidgetsBindingObserver {
   List<Forsa>? _all;
+  final _navigator = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
     super.initState();
     Updater.instance.listen();
+    Updater.instance.onOtherCall = (call) async {
+      if (call.method == 'openCard') _open(call.arguments as String?);
+    };
     WidgetsBinding.instance.addObserver(this);
     _load();
     Insider.instance.start();
     Store.revision.addListener(_plan);
     _plan();
+  }
+
+  /// The card of a tapped reminder, over whatever is showing.
+  void _open(String? raw) {
+    if (raw == null) return;
+    try {
+      final passage = Passage.fromJson(
+        json.decode(raw) as Map<String, dynamic>,
+      );
+      Insider.instance.count('card_opened');
+      _navigator.currentState?.push(
+        MaterialPageRoute<void>(builder: (_) => PassageScreen(passage)),
+      );
+    } catch (_) {
+      // A card from an older plan: opening the app is enough.
+    }
+  }
+
+  /// Newer words, if any, and the plan rebuilt from them.
+  Future<void> _words() async {
+    if (await Content.refresh()) await Nudges.sync();
   }
 
   /// Keeps the reminder plan in step with what the person has chosen.
@@ -61,6 +91,7 @@ class _MithqalAppState extends State<MithqalApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       Insider.instance.start();
       _plan();
+      _words();
     }
     if (state == AppLifecycleState.paused) Insider.instance.stop();
   }
@@ -68,7 +99,11 @@ class _MithqalAppState extends State<MithqalApp> with WidgetsBindingObserver {
   Future<void> _load() async {
     await Account.instance.load();
     final all = await Forsa.load();
+    await Content.load();
     setState(() => _all = all);
+    final card = await Native.takeLaunchCard();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _open(card));
+    await _words();
   }
 
   /// Introduction, then the optional sign-in, then home. Each shows once.
@@ -95,6 +130,7 @@ class _MithqalAppState extends State<MithqalApp> with WidgetsBindingObserver {
       valueListenable: Store.revision,
       builder: (context, _, _) => MaterialApp(
         title: 'مِثقال',
+        navigatorKey: _navigator,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,

@@ -582,6 +582,16 @@ class _HabitsScreenState extends State<HabitsScreen>
                   (v) => _store.setNudge('places', v),
                 ),
                 _switch(
+                  'تذكير قبل خروج وقت الصلاة',
+                  _store.nudge('salat'),
+                  (v) => _store.setNudge('salat', v),
+                ),
+                _switch(
+                  'نصائح في أوقاتها',
+                  _store.nudge('tips'),
+                  (v) => _store.setNudge('tips', v),
+                ),
+                _switch(
                   'تذكير مع الأذان',
                   _store.nudge('adhan'),
                   (v) => _store.setNudge('adhan', v),

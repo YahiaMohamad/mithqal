@@ -31,7 +31,6 @@ import org.json.JSONObject
 object Nudges {
     private const val FIRE = "mithqal.NUDGE"
     const val GEOFENCE = "mithqal.GEOFENCE"
-    private const val DISMISS = "mithqal.DISMISS"
     private const val CHANNEL = "nudges"
     private const val MINUTE = 60_000L
 
@@ -112,12 +111,16 @@ object Nudges {
         for (e in due) {
             val kind = e.getString("kind")
             if (kind == "adhan") {
-                if (at(context, "mosque")) continue
-                val body = if (at(context, "home")) e.optString("body") else e.optString("away")
-                if (body.isNotEmpty()) show(context, 500, e.getString("title"), body)
+                val mosque = at(context, "mosque")
+                val title = e.optString(if (mosque) "mosqueTitle" else "title")
+                val body = e.optString(if (mosque) "mosque" else "body")
+                val card = e.optString(if (mosque) "mosqueCard" else "card")
+                if (body.isNotEmpty()) show(context, 500, title, body, card)
             } else {
-                val id = mapOf("sleep" to 501, "work" to 502, "daily" to 503, "third" to 506, "friday" to 507, "fast" to 508, "kin" to 509, "morningAzkar" to 510, "eveningAzkar" to 511)[kind] ?: 504
-                show(context, id, e.getString("title"), e.getString("body"))
+                // One at the mosque at the end of a prayer's time has prayed.
+                if (kind == "salat" && at(context, "mosque")) continue
+                val id = mapOf("sleep" to 501, "work" to 502, "daily" to 503, "third" to 506, "fast" to 508, "kin" to 509, "morningAzkar" to 510, "eveningAzkar" to 511, "salat" to 512, "tip" to 513)[kind] ?: 504
+                show(context, id, e.getString("title"), e.getString("body"), e.optString("card"))
             }
         }
         schedule(context)
@@ -246,15 +249,22 @@ object Nudges {
         show(context, 505, message.getString("title"), message.getString("body"))
     }
 
-    private fun show(context: Context, id: Int, title: String, body: String) {
+    private fun show(context: Context, id: Int, title: String, body: String, card: String = "") {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL, context.getString(R.string.channel_nudges), NotificationManager.IMPORTANCE_DEFAULT),
             )
         }
+        // A tap opens what was said, in full. One slot a kind, so each keeps its own.
+        val full = card.ifEmpty {
+            JSONObject().put("title", title).put("text", body).put("ref", "").toString()
+        }
         val open = PendingIntent.getActivity(
-            context, 400, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            context, 400 + id,
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra("card", full),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         @Suppress("DEPRECATION")
@@ -267,14 +277,8 @@ object Nudges {
             .setStyle(Notification.BigTextStyle().bigText(body))
             .setContentIntent(open)
             .setAutoCancel(true)
-            .addAction(Notification.Action.Builder(null, "تمام", dismiss(context, id)).build())
         manager.notify(id, builder.build())
     }
-
-    private fun dismiss(context: Context, id: Int): PendingIntent = PendingIntent.getBroadcast(
-        context, 600 + id, Intent(context, NudgeReceiver::class.java).setAction(DISMISS).putExtra("id", id),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
 
     const val WINDOW = "mithqal.WINDOW"
     private const val LINGER = 30 * MINUTE
@@ -352,8 +356,6 @@ object Nudges {
                 scheduleWatch(context) // In case the phone dropped it.
             }
             GEOFENCE -> moved(context, intent)
-            DISMISS -> context.getSystemService(NotificationManager::class.java)
-                .cancel(intent.getIntExtra("id", 0))
             else -> {
                 if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
                     // We may have moved while off: find out again, silently.
