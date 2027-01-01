@@ -214,6 +214,7 @@ List<Map<String, Object>> buildEvents(
   Place? at, {
   required DateTime now,
   int days = 45,
+  bool noMosque = true,
 }) {
   final out = <Map<String, Object>>[];
   void add(DateTime t, Map<String, Object> event) {
@@ -263,13 +264,17 @@ List<Map<String, Object>> buildEvents(
             ? ''
             : '\nخطوتك للخشوع: ${steps[(n + p) % steps.length]}';
         final passage = content.messages[pick]!;
-        add(adhan.add(const Duration(minutes: 2)), {
+        final inside =
+            content.messages[content.mosque[(n + p) % content.mosque.length]]!;
+        add(adhan.add(const Duration(minutes: 5)), {
           'kind': 'adhan',
           'until': adhan
               .add(Duration(minutes: iqamaAfter[p]))
               .millisecondsSinceEpoch,
           'title': 'أذّن ${prayerNames[p]}: ${passage.title}',
-          'body': '${passage.text}\n${passage.ref}$step',
+          // Where no mosque is saved, we cannot know: say it either way.
+          'body':
+              '${passage.text}\n${passage.ref}$step${man && noMosque ? '\nإن كنت في المسجد فادعُ قبل الإقامة.' : ''}',
           'card': json.encode(
             Passage(passage.title, passage.who, passage.text, passage.ref, [
               ...passage.more,
@@ -277,9 +282,9 @@ List<Map<String, Object>> buildEvents(
             ]),
           ),
           // Already at the mosque: only the time of the prayer being answered.
-          'mosqueTitle': content.dua.title,
-          'mosque': '${content.dua.text}\n${content.dua.ref}',
-          'mosqueCard': json.encode(content.dua),
+          'mosqueTitle': inside.title,
+          'mosque': '${inside.text}\n${inside.ref}',
+          'mosqueCard': json.encode(inside),
         });
       }
     }
@@ -624,7 +629,14 @@ class Nudges {
     final out = todayNiyya(store.myNiyyat, store.ownNiyyat, occasion: 'out');
     await Native.setNudges(
       json.encode({
-        'events': on ? buildEvents(store, at, now: clock()) : const [],
+        'events': on
+            ? buildEvents(
+                store,
+                at,
+                now: clock(),
+                noMosque: !all.any((p) => p.type == 'mosque'),
+              )
+            : const [],
         // The home screen widget needs no permission, so no `on` here.
         'widget': widgetTimeline(await Forsa.load(), store, clock()),
         'watch': on && store.nudge('places') && store.nudge('live')

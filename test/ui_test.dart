@@ -46,6 +46,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     Store.instance
       ..onboarded = true
+      ..intro = 2
       ..signInAsked = true;
     await tester.pumpWidget(const MithqalApp());
     await tester.runAsync(
@@ -103,6 +104,7 @@ void main() {
     addTearDown(() => clock = DateTime.now);
     Store.instance
       ..onboarded = true
+      ..intro = 2
       ..signInAsked = true;
     rootBundle.clear();
     await tester.pumpWidget(const MithqalApp());

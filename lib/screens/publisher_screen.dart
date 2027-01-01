@@ -12,7 +12,10 @@ import '../widgets/top_bar.dart';
 
 /// «عن الناشر»: who makes the app, and our other apps.
 class PublisherScreen extends StatefulWidget {
-  const PublisherScreen({super.key, this.title = 'تطبيقاتنا'});
+  const PublisherScreen({super.key, this.title = 'تطبيقاتنا', this.focus});
+
+  /// The package whose card comes first, when one of them was asked for.
+  final String? focus;
 
   /// «تطبيقاتنا» is the cards alone; «عن الناشر» introduces us, then the cards.
   final String title;
@@ -115,7 +118,9 @@ class _PublisherScreenState extends State<PublisherScreen>
               const SizedBox(height: 16),
             ],
             for (final app in catalog?.apps ?? const <FamilyApp>[])
-              _card(c, app),
+              if (app.id == widget.focus) _card(c, app),
+            for (final app in catalog?.apps ?? const <FamilyApp>[])
+              if (app.id != widget.focus) _card(c, app),
             if (about) ...[
               const SizedBox(height: 24),
               const Center(child: Wordmark(size: 48)),

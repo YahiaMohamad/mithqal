@@ -16,7 +16,7 @@ import '../services/digits.dart';
 import '../services/updater.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/update_banner.dart';
-import 'explain_screen.dart';
+import 'onboarding_screen.dart';
 
 const _days = {
   6: 'السبت',
@@ -494,7 +494,14 @@ class _HabitsScreenState extends State<HabitsScreen>
         _line(
           'اشرح لي التطبيق',
           Icons.help_outline,
-          () => _push(const ExplainScreen()),
+          () => _push(
+            Builder(
+              builder: (context) => OnboardingScreen(
+                again: true,
+                onDone: () => Navigator.of(context).pop(),
+              ),
+            ),
+          ),
         ),
         _line('عن الناشر', Icons.info_outline, () => _apps('عن الناشر')),
       ],

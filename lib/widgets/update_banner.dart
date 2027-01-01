@@ -20,7 +20,11 @@ class UpdateBanner extends StatelessWidget {
           '',
           null,
         ),
-        UpdatePhase.ready => ('التحديث جاهز', 'ثبّت', u.install),
+        UpdatePhase.ready => (
+          'التحديث جاهز. التطبيق هيتقفل ويتحدّث، افتحه تاني بعد ثواني.',
+          'ثبّت',
+          u.install,
+        ),
         UpdatePhase.failed => ('التحديث ما نزلش', 'جرّب تاني', u.download),
         UpdatePhase.noSpace => ('مفيش مساحة كفاية', 'جرّب تاني', u.download),
       };

@@ -116,6 +116,9 @@ class _MithqalAppState extends State<MithqalApp> with WidgetsBindingObserver {
         child: OnboardingScreen(all: all, onDone: next),
       );
     }
+    if (store.intro < introVersion) {
+      return TrackScreen('onboarding', child: OnboardingScreen(onDone: next));
+    }
     final account = Account.instance;
     if (account.ready && !account.signedIn && !store.signInAsked) {
       return TrackScreen('signin', child: SignInScreen(onDone: next));

@@ -199,12 +199,12 @@ class MainActivity : FlutterActivity() {
             )
             "install" -> {
                 val apk = File(call.arguments as String)
-                val uri = FileProvider.getUriForFile(this, "$packageName.files", apk)
-                start(
-                    Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(uri, "application/vnd.android.package-archive")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
-                )
+                // Only ourselves, kept outside the folder of the other apps.
+                if (Build.VERSION.SDK_INT >= 31 && apk.parentFile?.name == "updates") {
+                    thread { Installer.update(applicationContext, apk) }
+                } else {
+                    Installer.ask(this, apk)
+                }
                 result.success(true)
             }
             else -> result.notImplemented()

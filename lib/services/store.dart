@@ -296,6 +296,10 @@ class Store {
     revision.value++;
   }
 
+  /// The last introduction seen.
+  int get intro => _p.getInt('intro') ?? 0;
+  set intro(int v) => _p.setInt('intro', v);
+
   bool get onboarded => _p.getBool('onboarded') ?? false;
   set onboarded(bool v) => _p.setBool('onboarded', v);
 

@@ -67,6 +67,7 @@ class Content {
     this.salat,
     this.tips,
     this.times,
+    this.mosque,
   );
 
   final Map<String, Passage> messages;
@@ -82,6 +83,9 @@ class Content {
   /// By opportunity title, the parts of the day it is offered on the home
   /// card, as the letters of [slotsAt].
   final Map<String, String> times;
+
+  /// Keys of [messages] said to someone already at the mosque, taking turns.
+  final List<String> mosque;
 
   static const url =
       'https://raw.githubusercontent.com/YahiaMohamad/mithqal/main/assets/data/content.json';
@@ -129,6 +133,7 @@ class Content {
               ),
         ],
         (j['times'] as Map<String, dynamic>).cast<String, String>(),
+        keys(j['mosque']),
       );
     } catch (_) {
       return null;

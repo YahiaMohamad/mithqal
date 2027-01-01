@@ -12,6 +12,7 @@ import '../services/occasions.dart';
 import '../services/platform.dart';
 import '../services/store.dart';
 import '../services/updater.dart';
+import '../widgets/home_footer.dart';
 import '../widgets/update_banner.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
@@ -20,7 +21,6 @@ import 'habits_screen.dart';
 import 'reminders_sheet.dart';
 import 'niyyat_screen.dart';
 import 'prayer_screen.dart';
-import '../services/digits.dart';
 import '../widgets/top_bar.dart';
 import '../services/khushu.dart';
 import 'khushu_screen.dart';
@@ -253,7 +253,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final habits = [
       for (final id in store.habits) ...widget.all.where((f) => f.id == id),
     ];
-    final atoms = store.monthAtoms;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
@@ -334,6 +333,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         done.contains(top.id) ? 'اتحسبت ✓' : 'عملتها',
                       ),
                     ),
+                    if (moment.adhkar case final time?
+                        when top.id == _adhkar(time).id)
+                      TextButton(
+                        style: TextButton.styleFrom(foregroundColor: c.onHero),
+                        onPressed: _openTumaanina,
+                        child: const Text('افتح تطبيق طمأنينة'),
+                      ),
                     const SizedBox(height: 8),
                     Text(
                       'اسحب على الجنب لغيرها',
@@ -356,7 +362,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           const SizedBox(height: 10),
         ],
         if (moment.adhkar case final time?
-            when !done.contains(_adhkar(time).id)) ...[
+            when !done.contains(_adhkar(time).id) &&
+                top.id != _adhkar(time).id) ...[
           _adhkarCard(context, time),
           const SizedBox(height: 10),
         ],
@@ -372,37 +379,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (habits.isNotEmpty) _heading('اللي بتواظب عليه'),
         for (final f in habits) ForsaTile(f),
         const SizedBox(height: 8),
-        SoftCard(
-          color: c.soft,
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(child: Text('أيام ورا بعض: ${ar(store.streak)}')),
-                  Text('ذرّات الشهر: ${ar(atoms)}'),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 9,
-                runSpacing: 9,
-                children: [
-                  for (var i = 0; i < 30; i++)
-                    Transform.rotate(
-                      angle: .785398,
-                      child: Container(
-                        width: 9,
-                        height: 9,
-                        color: i < atoms ? c.accent : c.line,
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
+        WeekCard(all: widget.all),
+        const HomeFooter(),
       ],
     );
   }
@@ -532,6 +510,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     (f) => f.title == (time == 'morning' ? 'أذكار الصباح' : 'أذكار المساء'),
   );
 
+  void _openTumaanina() {
+    Insider.instance.count('family_tap');
+    Native.openApp(
+      'com.salahpath.app.azkar',
+      'https://github.com/YahiaMohamad/azkar/releases/latest',
+    );
+  }
+
   Widget _adhkarCard(BuildContext context, String time) => SoftCard(
     padding: const EdgeInsets.fromLTRB(8, 12, 16, 4),
     child: Column(
@@ -545,14 +531,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           alignment: WrapAlignment.end,
           children: [
             TextButton(
-              onPressed: () {
-                Insider.instance.count('family_tap');
-                Native.openApp(
-                  'com.salahpath.app.azkar',
-                  'https://github.com/YahiaMohamad/azkar/releases/latest',
-                );
-              },
-              child: const Text('اقراها في طمأنينة'),
+              onPressed: _openTumaanina,
+              child: const Text('افتح تطبيق طمأنينة'),
             ),
             TextButton(
               onPressed: () => markDone(_adhkar(time)),

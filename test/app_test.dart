@@ -12,6 +12,7 @@ import 'package:mithqal/main.dart';
 import 'package:mithqal/screens/home_screen.dart';
 import 'package:mithqal/screens/prayer_screen.dart';
 import 'package:mithqal/services/content.dart';
+import 'package:mithqal/widgets/home_footer.dart';
 import 'package:mithqal/services/share_image.dart';
 import 'package:mithqal/services/occasions.dart';
 import 'package:mithqal/services/forsa.dart';
@@ -339,8 +340,11 @@ void main() {
     await tester.pumpWidget(const MithqalApp());
     await tester.runAsync(() => Future.delayed(const Duration(seconds: 1)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('التالي'));
-    await tester.pumpAndSettle();
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(find.text('التالي'));
+      await tester.pumpAndSettle();
+      if (i == 0) await shot(tester, 'intro');
+    }
     await tester.tap(find.text('الوتر'));
     await tester.tap(find.text('يلا نبدأ'));
     await tester.pumpAndSettle();
@@ -367,6 +371,15 @@ void main() {
     await tester.tap(find.text('عملتها').first);
     await tester.pumpAndSettle();
     expect(Store.instance.doneToday, isNotEmpty);
+    await tester.scrollUntilVisible(
+      find.text('فلا تحقرنّ عملًا صغيرًا'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await shot(tester, 'footer');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
       find.text('نيتك في الشغل إيه؟'),
@@ -467,6 +480,41 @@ void main() {
     await tester.pumpAndSettle();
     await shot(tester, 'forsa');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the footer shows our other apps', (tester) async {
+    await tester.runAsync(fonts);
+    tester.view.physicalSize = const Size(360, 520);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const channel = MethodChannel('mithqal/native');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    // One of them installed, the rest not.
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.arguments == 'com.salahpath.app.azkar' ? 1 : null,
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    // Read here: the asset cache may hold a load another test never finished.
+    Store.instance.catalog = File(
+      'assets/catalog/apps.json',
+    ).readAsStringSync();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: const Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(body: SingleChildScrollView(child: HomeFooter())),
+        ),
+      ),
+    );
+    for (var i = 0; i < 3; i++) {
+      await tester.runAsync(() => Future.delayed(const Duration(seconds: 1)));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('طمأنينة'), findsOneWidget);
+    expect(find.byIcon(Icons.download_rounded), findsNWidgets(3));
+    await shot(tester, 'footer_apps');
   });
 
   testWidgets('the screen is attached to feedback only when asked', (
