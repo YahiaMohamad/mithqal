@@ -288,6 +288,13 @@ void main() {
     );
   });
 
+  test('the introduction words can come from the content file', () {
+    final raw = File('assets/data/content.json').readAsStringSync();
+    expect(Content.parse(raw)!.intro, hasLength(5));
+    final broken = raw.replaceFirst('"intro": [', '"intro": [1,');
+    expect(Content.parse(broken)!.intro, isEmpty);
+  });
+
   test('a bad content file changes nothing', () {
     expect(Content.parse('{}'), isNull);
     final raw = File('assets/data/content.json').readAsStringSync();

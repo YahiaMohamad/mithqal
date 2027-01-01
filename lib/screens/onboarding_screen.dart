@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/content.dart';
 import '../services/forsa.dart';
 import '../services/store.dart';
 import '../theme/app_theme.dart';
@@ -19,6 +20,14 @@ const habitChoices = [
 /// Raised when there is something new to introduce: those who already use the
 /// app see the pages once more, without being asked anything.
 const introVersion = 2;
+
+const _lead = 'فرص أجر على حسب وقتك وحالك، ومن غير إعلانات.';
+
+/// The remote words for the [i]th part, or those written here.
+(String, String) _said(int i, String title, String text) {
+  final all = Content.current?.intro ?? const [];
+  return i < all.length ? all[i] : (title, text);
+}
 
 const _pages = [
   (
@@ -40,8 +49,9 @@ const _pages = [
   ),
   (
     Icons.mosque_outlined,
-    'على حسبك',
-    'من «الإعدادات»: عرّفنا البيت والمسجد ومواعيدك لو تحب، واقفل اللي مش عايزه.',
+    'ظبّطه على يومك',
+    'عرّفه من «الإعدادات» بيتك ومسجدك ومواعيدك، والتذكير يجيلك في وقته ومكانه. '
+        'واللي مش عايزه اقفله.',
   ),
 ];
 
@@ -114,8 +124,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 children: [
                   for (final page in [
                     _welcome(c),
-                    for (final (icon, title, text) in _pages)
-                      _page(c, icon, title, text),
+                    for (final (i, (icon, title, text)) in _pages.indexed)
+                      _page(c, icon, _said(i + 1, title, text)),
                     if (widget.all != null) _choose(c),
                   ])
                     Center(
@@ -173,14 +183,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       const NameVerse(size: 24),
       const SizedBox(height: 28),
       Text(
-        'فرص أجر على حسب وقتك وحالك، ومن غير إعلانات.',
+        _said(0, '', _lead).$2,
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: 18, height: 1.8, color: c.muted),
       ),
     ],
   );
 
-  Widget _page(AppColors c, IconData icon, String title, String text) => Column(
+  Widget _page(AppColors c, IconData icon, (String, String) words) => Column(
     children: [
       CircleAvatar(
         radius: 56,
@@ -189,13 +199,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
       const SizedBox(height: 28),
       Text(
-        title,
+        words.$1,
         textAlign: TextAlign.center,
         style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
       ),
       const SizedBox(height: 10),
       Text(
-        text,
+        words.$2,
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: 17, height: 1.8, color: c.muted),
       ),

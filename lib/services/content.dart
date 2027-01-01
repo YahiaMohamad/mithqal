@@ -67,8 +67,9 @@ class Content {
     this.salat,
     this.tips,
     this.times,
-    this.mosque,
-  );
+    this.mosque, [
+    this.intro = const [],
+  ]);
 
   final Map<String, Passage> messages;
 
@@ -86,6 +87,21 @@ class Content {
 
   /// Keys of [messages] said to someone already at the mosque, taking turns.
   final List<String> mosque;
+
+  /// The words of the introduction, (title, text): the welcome line first, then
+  /// a pair per page. Empty or short keeps the ones written in the app.
+  final List<(String, String)> intro;
+
+  static List<(String, String)> _intro(dynamic v) {
+    try {
+      return [
+        for (final p in v as List)
+          ((p as Map)['title'] as String? ?? '', p['text'] as String),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
 
   static const url =
       'https://raw.githubusercontent.com/YahiaMohamad/mithqal/main/assets/data/content.json';
@@ -134,6 +150,7 @@ class Content {
         ],
         (j['times'] as Map<String, dynamic>).cast<String, String>(),
         keys(j['mosque']),
+        _intro(j['intro']),
       );
     } catch (_) {
       return null;
