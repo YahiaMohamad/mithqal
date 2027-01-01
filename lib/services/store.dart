@@ -123,7 +123,10 @@ class Store {
   set showWeak(bool? v) => v == null ? null : _setBool('showWeak', v);
 
   /// The work intentions the person picked, by their text.
-  List<String> get myNiyyat => _p.getStringList('myNiyyat') ?? const [];
+  List<String> get myNiyyat => [
+    for (final t in _p.getStringList('myNiyyat') ?? const <String>[])
+      renamedNiyyat[t] ?? t,
+  ];
   set myNiyyat(List<String> v) {
     _p.setStringList('myNiyyat', v);
     revision.value++;
@@ -165,7 +168,11 @@ class Store {
     minor: age == 'u18',
     father: father,
     mother: mother,
+    student: student,
+    female: gender == 'f',
   );
+
+  bool get student => job == 'student';
 
   /// Intentions the person wrote, as JSON strings.
   List<String> get ownNiyyat => _p.getStringList('ownNiyyat') ?? const [];

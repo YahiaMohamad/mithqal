@@ -61,7 +61,7 @@ const generalNiyyat = [
     'صحيح الجامع 1880، حسنه الألباني',
   ),
   Niyya(
-    'ما يدخلش عليا غير الحلال',
+    'ما أدخّلش بيتي غير الحلال',
     'إِنَّ اللَّهَ طَيِّبٌ لاَ يَقْبَلُ إِلاَّ طَيِّبًا',
     'مسلم 1015',
   ),
@@ -299,6 +299,28 @@ class OwnNiyya {
 
 const _birr = 'أبرّ أبويا وأمي';
 
+/// For a student, beside the one their chip carries.
+const studyNiyyat = [
+  Niyya(
+    'أتقن مذاكرتي عشان ربنا يحب كده',
+    'إن الله يحب إذا عمل أحدكم عملا أن يتقنه',
+    'صحيح الجامع 1880، حسنه الألباني',
+  ),
+  Niyya(
+    'أتعلم علم ينفع الناس ويفضل لي',
+    'أَوْ عِلْمٍ يُنْتَفَعُ بِهِ',
+    'مسلم 1631',
+  ),
+  Niyya(
+    'أساعد زمايلي، وربنا يساعدني',
+    'وَاللَّهُ فِي عَوْنِ الْعَبْدِ مَا كَانَ الْعَبْدُ فِي عَوْنِ أَخِيهِ',
+    'مسلم 2699',
+  ),
+];
+
+/// Words once picked that have since been reworded.
+const renamedNiyyat = {'ما يدخلش عليا غير الحلال': 'ما أدخّلش بيتي غير الحلال'};
+
 /// The ready work intentions that can fit this person. Only what they told us
 /// removes or rewrites one; an unanswered question assumes nothing.
 /// [father] and [mother] are true while alive, false after death.
@@ -308,7 +330,10 @@ List<Niyya> workNiyyat({
   bool minor = false,
   bool? father,
   bool? mother,
+  bool student = false,
+  bool female = false,
 }) {
+  if (student) return studyNiyyat;
   final dead = [if (father == false) 'أبويا', if (mother == false) 'أمي'];
   final living = father == false ? 'أبرّ أمي' : 'أبرّ أبويا';
   return [
@@ -329,6 +354,7 @@ List<Niyya> workNiyyat({
             'مسلم 1631',
           ),
       ] else if (!((n.text == 'أكفي ولادي' && (minor || hasKids == false)) ||
+          (n.text.startsWith('أجهّز نفسي للجواز') && female) ||
           (n.text.startsWith('أجهّز نفسي للجواز') &&
               (minor || married == true)) ||
           (n.text.startsWith('أصرف على أهل بيتي') && minor)))

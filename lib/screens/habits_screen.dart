@@ -639,7 +639,7 @@ class _HabitsScreenState extends State<HabitsScreen>
               ),
             ]),
             _section('شغلي', 'المهنة والمواعيد', Icons.work_outline, [
-              const Text('شغال إيه؟ عشان نزوّدك بنية تخصه.'),
+              const Text('شغال إيه أو بتدرس؟ عشان النيات تبقى على قدّك.'),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
@@ -657,8 +657,27 @@ class _HabitsScreenState extends State<HabitsScreen>
                 ],
               ),
               const SizedBox(height: 8),
+              Text(_store.student ? 'أيام دراستك' : 'أيام شغلك'),
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final MapEntry(:key, :value) in _days.entries)
+                    FilterChip(
+                      label: Text(value),
+                      selected: _store.workDays.contains(key),
+                      onSelected: (on) {
+                        final days = _store.workDays;
+                        on ? days.add(key) : days.remove(key);
+                        _store.workDays = days;
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
               _switch(
-                'فكرني بنيتي وأنا في الشغل',
+                _store.student
+                    ? 'فكرني بنيتي وأنا بذاكر'
+                    : 'فكرني بنيتي وأنا في الشغل',
                 _store.workAt != null,
                 _setWork,
               ),
@@ -680,21 +699,6 @@ class _HabitsScreenState extends State<HabitsScreen>
                         ? 'بتخلص امتى؟ عشان نفكرك على مدار الشغل'
                         : 'بخلص ${_time(context, _store.workEnd!)} · غيّر',
                   ),
-                ),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    for (final MapEntry(:key, :value) in _days.entries)
-                      FilterChip(
-                        label: Text(value),
-                        selected: _store.workDays.contains(key),
-                        onSelected: (on) {
-                          final days = _store.workDays;
-                          on ? days.add(key) : days.remove(key);
-                          _store.workDays = days;
-                        },
-                      ),
-                  ],
                 ),
               ],
             ], open: widget.open == 'work'),

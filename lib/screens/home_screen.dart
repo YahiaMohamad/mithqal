@@ -369,8 +369,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ],
         if (store.nudge('salat')) _salatRow(context, now),
         if (_atPrayer(now)) _khushuCard(context),
-        // Always here, so the intentions can be found at any hour.
-        const _NiyyaCard(),
+        // Only on the days worked; the way to them every day is in «المواقف».
+        if (store.workDays.contains(dayOf(now).weekday)) const _NiyyaCard(),
         if (kinOfWeek(store.kin, now) case final kin?) _kinCard(context, kin),
         ..._setup(context),
         if (picks.length > 1) _heading('وكمان في الوقت ده'),
@@ -612,6 +612,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
+        SoftCard(
+          color: c.soft,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const TrackScreen('niyya', child: NiyyatScreen()),
+            ),
+          ),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'نياتك',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+              ),
+              Text(
+                'اختارها وغيّرها في أي وقت',
+                style: TextStyle(fontSize: 13, color: c.muted),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
         LayoutBuilder(
           builder: (context, box) => Wrap(
             spacing: 10,
@@ -854,6 +877,7 @@ class _NiyyaCardState extends State<_NiyyaCard> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final mine = _mine();
+    final place = Store.instance.student ? 'الدراسة' : 'الشغل';
     final text = mine.isEmpty ? 'دوس واختارها بنفسك' : mine[_at % mine.length];
     return SoftCard(
       color: c.soft,
@@ -867,7 +891,7 @@ class _NiyyaCardState extends State<_NiyyaCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            mine.isEmpty ? 'نيتك في الشغل إيه؟' : 'جدد نيتك في الشغل',
+            mine.isEmpty ? 'نيتك في $place إيه؟' : 'جدد نيتك في $place',
             style: TextStyle(fontSize: 13, color: c.muted),
           ),
           ClipRect(

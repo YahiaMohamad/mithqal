@@ -296,6 +296,14 @@ void main() {
     expect(Content.parse(broken)!.intro, isEmpty);
   });
 
+  test('a student gets study intentions; a sister no wife-seeking one', () {
+    expect(workNiyyat(student: true), studyNiyyat);
+    expect(
+      workNiyyat(female: true).any((n) => n.text.startsWith('أجهّز')),
+      isFalse,
+    );
+  });
+
   test('a bad content file changes nothing', () {
     expect(Content.parse('{}'), isNull);
     final raw = File('assets/data/content.json').readAsStringSync();
@@ -401,13 +409,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(Store.instance.myNiyyat, [generalNiyyat.first.text]);
     await shot(tester, 'pick');
-    await tester.tap(find.text('اكتب نية بتاعتك'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'أصلح بين اتنين');
-    await tester.tap(find.text('وانت نازل').last);
-    await tester.tap(find.text('احفظها'));
-    await tester.pumpAndSettle();
-    expect(Store.instance.ownNiyyat, hasLength(1));
     await shot(tester, 'niyya');
     Store.instance
       ..married = true

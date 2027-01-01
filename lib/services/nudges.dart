@@ -357,7 +357,7 @@ List<Map<String, Object>> buildEvents(
           'kind': 'work',
           'title': niyya == null ? 'نيتك إيه النهارده؟' : 'جدد نيتك',
           'body': niyya == null
-              ? 'افتح مِثقال واختار نيتك في الشغل.'
+              ? 'افتح مِثقال واختار نيتك في ${store.student ? 'الدراسة' : 'الشغل'}.'
               : niyya.hadith.isEmpty
               ? niyya.text
               : '${niyya.text}. «${niyya.hadith}» (${niyya.reference})',
